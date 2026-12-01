@@ -78,8 +78,12 @@ import {
   getSpreadsheetMetadata,
   getTargetYearForSurat,
   isOwnerAccount,
+  loadLocalBukanDataGandaKeys,
+  markNotDuplicateDirect,
+  markNotDuplicateViaBridge,
   MigrasiBatchSyncProgress,
   OWNER_GOOGLE_EMAIL,
+  saveLocalBukanDataGandaKey,
   setSpreadsheetViewOnlyAndProtected,
   SheetsAuthError,
   SpreadsheetSummary,
@@ -267,6 +271,9 @@ export default function App() {
     String(new Date().getFullYear())
   );
   const [sheetRows, setSheetRows] = useState<TrackedSuratRow[]>([]);
+  const [notDuplicateKeys, setNotDuplicateKeys] = useState<string[]>(() =>
+    loadLocalBukanDataGandaKeys()
+  );
   const [authPromptDraft, setAuthPromptDraft] = useState<SuratTugasData | null>(null);
   const [downloadConfirmModal, setDownloadConfirmModal] = useState<{
     format: ExportFormat;
@@ -1287,6 +1294,52 @@ export default function App() {
       )
     );
     showToast('Data berhasil dihapus');
+  };
+
+  const handleMarkNotDuplicate = async (
+    row: TrackedSuratRow & { isLocalMigrasiOnly?: boolean }
+  ) => {
+    const tahunSurat = selectedYear || String(new Date().getFullYear());
+    const idSurat = (row.idSurat || '').trim();
+    if (!idSurat) {
+      throw new Error('Baris ini tidak memiliki ID Surat yang valid untuk disetujui.');
+    }
+
+    if (!row.isLocalMigrasiOnly) {
+      const token = getAccessToken();
+      if (bridgeConnected) {
+        await markNotDuplicateViaBridge(tahunSurat, idSurat, customBridgeHeader);
+      } else if (isOwner && token && spreadsheet) {
+        await markNotDuplicateDirect(
+          spreadsheet.spreadsheetId,
+          tahunSurat,
+          idSurat,
+          row.rowNumber,
+          token
+        );
+      } else {
+        throw new Error(
+          'Koneksi ke Google Apps Script atau Google Spreadsheet belum aktif. Silakan hubungkan terlebih dahulu.'
+        );
+      }
+    }
+
+    const updatedKeys = saveLocalBukanDataGandaKey(tahunSurat, idSurat);
+    setNotDuplicateKeys(updatedKeys);
+    setSheetRows((prev) =>
+      prev.map((r) =>
+        r.idSurat === row.idSurat && r.rowNumber === row.rowNumber
+          ? {
+              ...r,
+              bukanDataGanda: true,
+              rawDraft: r.rawDraft
+                ? { ...r.rawDraft, bukanDataGanda: true }
+                : r.rawDraft,
+            }
+          : r
+      )
+    );
+    showToast('Data berhasil disetujui sebagai bukan data ganda.');
   };
 
   const handleKriteriaChange = (nextKriteria: KriteriaKeberangkatan) => {
@@ -2818,6 +2871,8 @@ export default function App() {
             }}
             onOpenSpd={handleOpenSpd}
             onDeleteTrackedRow={handleDeleteTrackedRow}
+            localNotDuplicateKeys={notDuplicateKeys}
+            onMarkNotDuplicate={handleMarkNotDuplicate}
           />
         </main>
       )}

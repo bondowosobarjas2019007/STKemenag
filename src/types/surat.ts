@@ -48,6 +48,7 @@ export interface SuratTugasData {
   jabatanPenandatangan: string;
   namaPenandatangan: string;
   statusSurat?: string;
+  bukanDataGanda?: boolean;
 }
 
 export type StatusSurat = 'Draft' | 'Tercatat';

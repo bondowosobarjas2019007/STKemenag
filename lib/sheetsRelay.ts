@@ -108,7 +108,7 @@ export async function handleRelayGet(params: RelayGetParams) {
 }
 
 export interface RelayPostPayload {
-  action?: 'upsert' | 'ensureYear' | 'delete';
+  action?: 'upsert' | 'ensureYear' | 'delete' | 'mark_not_duplicate';
   year?: string;
   tahun?: string;
   suratId?: string;
@@ -142,6 +142,8 @@ export async function handleRelayPost(
       ? 'ensureYear'
       : payload.action === 'delete'
       ? 'delete'
+      : payload.action === 'mark_not_duplicate'
+      ? 'mark_not_duplicate'
       : 'upsert';
   const year = String(payload.tahun || payload.year || new Date().getFullYear()).trim();
 
@@ -166,11 +168,17 @@ export async function handleRelayPost(
         body: { ok: false, error: 'Data tidak lengkap untuk disimpan ke Google Sheets.' },
       };
     }
-  } else if (action === 'delete') {
+  } else if (action === 'delete' || action === 'mark_not_duplicate') {
     if (!effectiveId) {
       return {
         status: 400,
-        body: { ok: false, error: 'ID Surat wajib diisi untuk menghapus data dari Google Sheets.' },
+        body: {
+          ok: false,
+          error:
+            action === 'delete'
+              ? 'ID Surat wajib diisi untuk menghapus data dari Google Sheets.'
+              : 'ID Surat wajib diisi untuk menyetujui status bukan data ganda.',
+        },
       };
     }
   }

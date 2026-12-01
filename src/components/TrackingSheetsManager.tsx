@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useViewport } from '../contexts/ViewportContext';
 import {
+  detectPotentialDuplicateRows,
   generateSuratFingerprint,
   getTrackedRowFingerprint,
   MigrasiBatchSyncProgress,
@@ -70,6 +71,8 @@ interface TrackingSheetsManagerProps {
   onLoadTrackedDraft: (draft: SuratTugasData, asTemplateCopy: boolean) => void;
   onOpenSpd?: (draft: SuratTugasData) => void;
   onDeleteTrackedRow?: (row: TrackedSuratRow) => Promise<void>;
+  localNotDuplicateKeys?: string[];
+  onMarkNotDuplicate?: (row: TrackedSuratRow) => Promise<void>;
 }
 
 const KRITERIA_LABELS: Record<KriteriaKeberangkatan, string> = {
@@ -111,6 +114,8 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
   onLoadTrackedDraft,
   onOpenSpd,
   onDeleteTrackedRow,
+  localNotDuplicateKeys = [],
+  onMarkNotDuplicate,
 }) => {
   const { isMobileLayout } = useViewport();
   const [query, setQuery] = useState('');
@@ -124,6 +129,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
   const [bridgeUrlInput, setBridgeUrlInput] = useState(localBridgeUrl);
   const [copiedScript, setCopiedScript] = useState(false);
   const [includeUnsyncedMigrasi, setIncludeUnsyncedMigrasi] = useState(false);
+  const [showOnlyPotentialDuplicates, setShowOnlyPotentialDuplicates] = useState(false);
   const [visibleRowCount, setVisibleRowCount] = useState(TABLE_PAGE_SIZE);
   const [deleteConfirm, setDeleteConfirm] = useState<{
     row: TrackedSuratRow;
@@ -131,6 +137,12 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
   } | null>(null);
   const [isDeletingRow, setIsDeletingRow] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [notDuplicateConfirm, setNotDuplicateConfirm] = useState<{
+    row: TrackedSuratRow;
+    step: 1 | 2;
+  } | null>(null);
+  const [isMarkingNotDuplicate, setIsMarkingNotDuplicate] = useState(false);
+  const [markNotDuplicateError, setMarkNotDuplicateError] = useState<string | null>(null);
 
   const handleConfirmPermanentDelete = async () => {
     if (!deleteConfirm || !onDeleteTrackedRow || isDeletingRow) return;
@@ -150,9 +162,27 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
     }
   };
 
+  const handleConfirmMarkNotDuplicate = async () => {
+    if (!notDuplicateConfirm || !onMarkNotDuplicate || isMarkingNotDuplicate) return;
+    setIsMarkingNotDuplicate(true);
+    setMarkNotDuplicateError(null);
+    try {
+      await onMarkNotDuplicate(notDuplicateConfirm.row);
+      setNotDuplicateConfirm(null);
+    } catch (err) {
+      setMarkNotDuplicateError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal menyimpan persetujuan bukan data ganda.'
+      );
+    } finally {
+      setIsMarkingNotDuplicate(false);
+    }
+  };
+
   useEffect(() => {
     setVisibleRowCount(TABLE_PAGE_SIZE);
-  }, [query, selectedYear, includeUnsyncedMigrasi]);
+  }, [query, selectedYear, includeUnsyncedMigrasi, showOnlyPotentialDuplicates]);
 
   const unsyncedMigrasiRows = useMemo<
     Array<TrackedSuratRow & { isLocalMigrasiOnly?: boolean }>
@@ -218,10 +248,30 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
     return liveRows;
   }, [includeUnsyncedMigrasi, query, rows, selectedYear, unsyncedMigrasiRows]);
 
+  const localApprovedNotDupSet = useMemo(
+    () => new Set(localNotDuplicateKeys),
+    [localNotDuplicateKeys]
+  );
+
+  const potentialDuplicateMap = useMemo(
+    () =>
+      detectPotentialDuplicateRows(
+        combinedRows,
+        selectedYear,
+        localApprovedNotDupSet
+      ),
+    [combinedRows, selectedYear, localApprovedNotDupSet]
+  );
+
+  const potentialDuplicateCount = potentialDuplicateMap.size;
+
   const filteredRows = useMemo(() => {
+    const base = showOnlyPotentialDuplicates
+      ? combinedRows.filter((r) => potentialDuplicateMap.has(r))
+      : combinedRows;
     const q = query.trim().toLowerCase();
-    if (!q) return combinedRows;
-    return combinedRows.filter(
+    if (!q) return base;
+    return base.filter(
       (r) =>
         r.namaKegiatan.toLowerCase().includes(q) ||
         r.daftarPegawaiRingkas.toLowerCase().includes(q) ||
@@ -232,7 +282,12 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
         r.idSurat.toLowerCase().includes(q) ||
         r.penandatangan.toLowerCase().includes(q)
     );
-  }, [combinedRows, query]);
+  }, [
+    combinedRows,
+    potentialDuplicateMap,
+    query,
+    showOnlyPotentialDuplicates,
+  ]);
 
   const visibleRows = useMemo(
     () => filteredRows.slice(0, visibleRowCount),
@@ -853,8 +908,22 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                     className="w-full min-h-[44px] pl-9 pr-3 py-2 text-sm st-input border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 focus:border-[#0B5D3B]"
                   />
                 </div>
-                <div className="flex flex-wrap items-center gap-2 text-xs st-text-muted font-mono-tabular">
-                  <span>
+                <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowOnlyPotentialDuplicates((v) => !v)}
+                    className={`min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+                      showOnlyPotentialDuplicates
+                        ? 'bg-amber-600 text-white border-amber-600 hover:bg-amber-700'
+                        : potentialDuplicateCount > 0
+                        ? 'bg-amber-50 night:bg-amber-100/90 dark:bg-amber-950/60 text-amber-800 night:text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/60'
+                        : 'st-surface st-text-secondary st-border hover:opacity-90'
+                    }`}
+                  >
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    Tampilkan Hanya Berpotensi Ganda ({potentialDuplicateCount})
+                  </button>
+                  <span className="text-xs st-text-muted font-mono-tabular">
                     Sheet {selectedYear}: {rows.length} di Sheets
                     {selectedYear === '2026' && unsyncedMigrasiRows.length > 0
                       ? ` · ${unsyncedMigrasiRows.length} migrasi lokal belum disinkron`
@@ -889,13 +958,33 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                 Memuat data dari Google Sheets ({selectedYear})...
               </div>
             ) : filteredRows.length === 0 ? (
-              <div className="py-12 px-6 text-center">
-                <p className="text-sm font-medium st-text-primary">
-                  Belum ada data Surat Tugas di Sheet {selectedYear}
-                </p>
-                <p className="text-xs st-text-muted mt-1">
-                  Setiap Surat Tugas yang dicetak atau diunduh di Editor Surat akan tercatat wajib di sheet tahun {selectedYear}.
-                </p>
+              <div className="py-12 px-6 text-center space-y-2">
+                {showOnlyPotentialDuplicates ? (
+                  <>
+                    <p className="text-sm font-medium st-text-primary">
+                      Tidak ada data yang berpotensi ganda pada Sheet {selectedYear}
+                    </p>
+                    <p className="text-xs st-text-muted">
+                      Seluruh baris terdeteksi aman atau sudah disetujui sebagai bukan data ganda.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setShowOnlyPotentialDuplicates(false)}
+                      className="mt-2 min-h-[38px] inline-flex items-center px-3.5 py-1.5 text-xs font-semibold text-[#0B5D3B] dark:text-emerald-300 st-surface border st-border rounded-lg hover:opacity-90"
+                    >
+                      Tampilkan Semua Baris
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-sm font-medium st-text-primary">
+                      Belum ada data Surat Tugas di Sheet {selectedYear}
+                    </p>
+                    <p className="text-xs st-text-muted mt-1">
+                      Setiap Surat Tugas yang dicetak atau diunduh di Editor Surat akan tercatat wajib di sheet tahun {selectedYear}.
+                    </p>
+                  </>
+                )}
               </div>
             ) : (
               <>
@@ -911,98 +1000,134 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 night:divide-[#e4d5b3] dark:divide-slate-700/70 text-sm">
-                      {visibleRows.map((row, idx) => (
-                        <tr
-                          key={`${row.isLocalMigrasiOnly ? 'mig' : row.rowNumber}-${row.idSurat}-${idx}`}
-                          className="hover:bg-slate-50/80 night:hover:bg-[#f5ecd5] dark:hover:bg-slate-800/60 transition-colors"
-                        >
-                          <td className="py-3 px-4 text-center text-xs st-text-muted font-mono-tabular align-top">
-                            {idx + 1}
-                          </td>
-                          <td className="py-3 px-4 align-top max-w-md">
-                            <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                              <span className="text-[11px] font-mono-tabular st-text-muted">
-                                {row.idSurat}
-                              </span>
-                              {row.isLocalMigrasiOnly && (
-                                <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded border bg-sky-50 night:bg-[#efe3c4] dark:bg-sky-950/40 text-sky-800 night:text-[#5c4b37] dark:text-sky-300 border-sky-200 night:border-[#d3c096] dark:border-sky-800">
-                                  Migrasi Lokal · Belum di Sheets
+                      {visibleRows.map((row, idx) => {
+                        const twinIds = potentialDuplicateMap.get(row);
+                        const isPotentialDuplicate = Boolean(twinIds && twinIds.length > 0);
+                        return (
+                          <tr
+                            key={`${row.isLocalMigrasiOnly ? 'mig' : row.rowNumber}-${row.idSurat}-${idx}`}
+                            className={
+                              isPotentialDuplicate
+                                ? 'bg-amber-500/15 hover:bg-amber-500/20 border-l-4 border-l-amber-500 transition-colors'
+                                : 'hover:bg-slate-50/80 night:hover:bg-[#f5ecd5] dark:hover:bg-slate-800/60 transition-colors'
+                            }
+                          >
+                            <td className="py-3 px-4 text-center text-xs st-text-muted font-mono-tabular align-top">
+                              {idx + 1}
+                            </td>
+                            <td className="py-3 px-4 align-top max-w-md">
+                              <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
+                                <span className="text-[11px] font-mono-tabular st-text-muted">
+                                  {row.idSurat}
                                 </span>
+                                {row.isLocalMigrasiOnly && (
+                                  <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded border bg-sky-50 night:bg-[#efe3c4] dark:bg-sky-950/40 text-sky-800 night:text-[#5c4b37] dark:text-sky-300 border-sky-200 night:border-[#d3c096] dark:border-sky-800">
+                                    Migrasi Lokal · Belum di Sheets
+                                  </span>
+                                )}
+                              </div>
+                              {isPotentialDuplicate && (
+                                <div className="my-1 flex flex-wrap items-center gap-1.5">
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded border bg-amber-100 night:bg-amber-200/80 dark:bg-amber-950/80 text-amber-900 night:text-amber-950 dark:text-amber-200 border-amber-300 dark:border-amber-700">
+                                    ⚠️ Berpotensi Ganda (Cek Baris Kembar)
+                                  </span>
+                                  {twinIds && twinIds.length > 0 && (
+                                    <span className="text-[10px] font-mono-tabular text-amber-900/80 dark:text-amber-300/90">
+                                      Pembanding: {twinIds.slice(0, 2).join(', ')}
+                                      {twinIds.length > 2 ? ` (+${twinIds.length - 2})` : ''}
+                                    </span>
+                                  )}
+                                </div>
                               )}
-                            </div>
-                            <div className="font-medium st-text-primary line-clamp-2">
-                              {row.namaKegiatan || '-'}
-                            </div>
-                            <div className="text-xs st-text-muted mt-1">
-                              {row.dasarAsal} ({row.dasarNomor})
-                            </div>
-                            <div className="text-[11px] st-text-muted mt-0.5 font-mono-tabular">
-                              {row.kriteria} · {row.waktuInput}
-                            </div>
-                          </td>
-                          <td className="py-3 px-4 align-top text-xs st-text-secondary whitespace-pre-line max-w-xs">
-                            {row.daftarPegawaiRingkas}
-                          </td>
-                          <td className="py-3 px-4 align-top text-xs st-text-secondary">
-                            <div className="font-medium st-text-primary">
-                              {row.lokasiTujuan || '-'}
-                            </div>
-                            <div className="font-mono-tabular st-text-muted mt-0.5">
-                              {row.tanggalMulai && row.tanggalMulai !== '-'
-                                ? formatTanggalIndo(row.tanggalMulai)
-                                : '-'}
-                            </div>
-                          </td>
-                          <td className="py-3 px-4 align-top text-right">
-                            <div className="inline-flex flex-col items-end gap-1.5">
-                              {row.rawDraft ? (
-                                <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
-                                  {onOpenSpd && (
+                              <div className="font-medium st-text-primary line-clamp-2">
+                                {row.namaKegiatan || '-'}
+                              </div>
+                              <div className="text-xs st-text-muted mt-1">
+                                {row.dasarAsal} ({row.dasarNomor})
+                              </div>
+                              <div className="text-[11px] st-text-muted mt-0.5 font-mono-tabular">
+                                {row.kriteria} · {row.waktuInput}
+                              </div>
+                            </td>
+                            <td className="py-3 px-4 align-top text-xs st-text-secondary whitespace-pre-line max-w-xs">
+                              {row.daftarPegawaiRingkas}
+                            </td>
+                            <td className="py-3 px-4 align-top text-xs st-text-secondary">
+                              <div className="font-medium st-text-primary">
+                                {row.lokasiTujuan || '-'}
+                              </div>
+                              <div className="font-mono-tabular st-text-muted mt-0.5">
+                                {row.tanggalMulai && row.tanggalMulai !== '-'
+                                  ? formatTanggalIndo(row.tanggalMulai)
+                                  : '-'}
+                              </div>
+                            </td>
+                            <td className="py-3 px-4 align-top text-right">
+                              <div className="inline-flex flex-col items-end gap-1.5">
+                                {row.rawDraft ? (
+                                  <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
+                                    {onOpenSpd && (
+                                      <button
+                                        type="button"
+                                        onClick={() => onOpenSpd(row.rawDraft!)}
+                                        className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-amber-800 dark:text-amber-300 bg-amber-50 night:bg-amber-900/15 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/50 rounded-md transition-colors whitespace-nowrap shrink-0 border border-amber-200/60 dark:border-amber-800/40"
+                                        title="Buat SPD (Surat Perjalanan Dinas) dari ST ini"
+                                      >
+                                        <Briefcase className="w-3.5 h-3.5" />
+                                        Buat SPD
+                                      </button>
+                                    )}
                                     <button
                                       type="button"
-                                      onClick={() => onOpenSpd(row.rawDraft!)}
-                                      className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-amber-800 dark:text-amber-300 bg-amber-50 night:bg-amber-900/15 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/50 rounded-md transition-colors whitespace-nowrap shrink-0 border border-amber-200/60 dark:border-amber-800/40"
-                                      title="Buat SPD (Surat Perjalanan Dinas) dari ST ini"
+                                      onClick={() =>
+                                        onLoadTrackedDraft(row.rawDraft!, !isAdminMode)
+                                      }
+                                      className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 night:bg-emerald-900/15 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 rounded-md transition-colors whitespace-nowrap shrink-0"
                                     >
-                                      <Briefcase className="w-3.5 h-3.5" />
-                                      Buat SPD
+                                      <FolderOpen className="w-3.5 h-3.5" />
+                                      {isAdminMode ? 'Buka di Editor' : 'Salin ke Editor'}
                                     </button>
-                                  )}
+                                  </div>
+                                ) : (
+                                  <span className="text-[11px] st-text-muted">
+                                    Hanya arsip tabel
+                                  </span>
+                                )}
+
+                                {isPotentialDuplicate && onMarkNotDuplicate && (
                                   <button
                                     type="button"
-                                    onClick={() =>
-                                      onLoadTrackedDraft(row.rawDraft!, !isAdminMode)
-                                    }
-                                    className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 night:bg-emerald-900/15 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 rounded-md transition-colors whitespace-nowrap shrink-0"
+                                    onClick={() => {
+                                      setMarkNotDuplicateError(null);
+                                      setNotDuplicateConfirm({ row, step: 1 });
+                                    }}
+                                    className="min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-sky-700 night:text-sky-900 dark:text-sky-300 bg-sky-50 night:bg-sky-100/80 dark:bg-sky-950/40 hover:bg-sky-100 night:hover:bg-sky-200/80 dark:hover:bg-sky-900/50 rounded-md transition-colors whitespace-nowrap shrink-0 border border-sky-200/80 night:border-sky-300 dark:border-sky-800/50"
+                                    title="Setujui baris ini sebagai penugasan sah (bukan data ganda)"
                                   >
-                                    <FolderOpen className="w-3.5 h-3.5" />
-                                    {isAdminMode ? 'Buka di Editor' : 'Salin ke Editor'}
+                                    <ShieldCheck className="w-3.5 h-3.5" />
+                                    Bukan Data Ganda
                                   </button>
-                                </div>
-                              ) : (
-                                <span className="text-[11px] st-text-muted">
-                                  Hanya arsip tabel
-                                </span>
-                              )}
+                                )}
 
-                              {onDeleteTrackedRow && !row.isLocalMigrasiOnly && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setDeleteError(null);
-                                    setDeleteConfirm({ row, step: 1 });
-                                  }}
-                                  className="min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-700 night:text-red-800 dark:text-red-300 bg-red-50 night:bg-red-100/80 dark:bg-red-950/40 hover:bg-red-100 night:hover:bg-red-200/80 dark:hover:bg-red-900/50 rounded-md transition-colors whitespace-nowrap shrink-0 border border-red-200/80 night:border-red-300 dark:border-red-800/50"
-                                  title="Hapus data ganda dari Google Spreadsheet"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                  Hapus
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
+                                {onDeleteTrackedRow && !row.isLocalMigrasiOnly && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setDeleteError(null);
+                                      setDeleteConfirm({ row, step: 1 });
+                                    }}
+                                    className="min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-700 night:text-red-800 dark:text-red-300 bg-red-50 night:bg-red-100/80 dark:bg-red-950/40 hover:bg-red-100 night:hover:bg-red-200/80 dark:hover:bg-red-900/50 rounded-md transition-colors whitespace-nowrap shrink-0 border border-red-200/80 night:border-red-300 dark:border-red-800/50"
+                                    title="Hapus data ganda dari Google Spreadsheet"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                    Hapus
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -1201,6 +1326,209 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                   <>
                     <Trash2 className="w-3.5 h-3.5" />
                     Ya, Hapus Permanen Sekarang
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {notDuplicateConfirm && notDuplicateConfirm.step === 1 && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="notdup-step1-title"
+        >
+          <div className="st-surface border st-border rounded-xl max-w-lg w-full shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b st-border st-surface-muted flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-lg bg-sky-100 night:bg-sky-200/70 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <h3
+                  id="notdup-step1-title"
+                  className="text-sm sm:text-base font-bold st-text-primary leading-snug"
+                >
+                  Peringatan 1/2: Setujui sebagai Bukan Data Ganda?
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setNotDuplicateConfirm(null);
+                  setMarkNotDuplicateError(null);
+                }}
+                className="p-1.5 rounded-md st-text-muted hover:st-text-primary hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+                aria-label="Tutup dialog"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3.5 text-sm">
+              <div className="p-3.5 rounded-lg border st-border st-surface-muted space-y-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold uppercase tracking-wide st-text-muted">
+                    ID Surat
+                  </span>
+                  <span className="font-mono-tabular font-semibold st-text-primary">
+                    {notDuplicateConfirm.row.idSurat || '-'}
+                  </span>
+                </div>
+                <div className="pt-1.5 border-t st-border">
+                  <span className="font-semibold uppercase tracking-wide st-text-muted block mb-0.5">
+                    Kegiatan
+                  </span>
+                  <p className="text-sm font-semibold st-text-primary leading-snug">
+                    {notDuplicateConfirm.row.namaKegiatan || '-'}
+                  </p>
+                </div>
+                <div className="pt-1.5 border-t st-border">
+                  <span className="font-semibold uppercase tracking-wide st-text-muted block mb-0.5">
+                    Tanggal
+                  </span>
+                  <p className="font-mono-tabular st-text-primary">
+                    {notDuplicateConfirm.row.tanggalMulai &&
+                    notDuplicateConfirm.row.tanggalMulai !== '-'
+                      ? formatTanggalIndo(notDuplicateConfirm.row.tanggalMulai)
+                      : '-'}
+                    {notDuplicateConfirm.row.tanggalSelesai &&
+                    notDuplicateConfirm.row.tanggalSelesai !== '-' &&
+                    notDuplicateConfirm.row.tanggalSelesai !==
+                      notDuplicateConfirm.row.tanggalMulai
+                      ? ` s.d. ${formatTanggalIndo(notDuplicateConfirm.row.tanggalSelesai)}`
+                      : ''}
+                  </p>
+                </div>
+                <div className="pt-1.5 border-t st-border">
+                  <span className="font-semibold uppercase tracking-wide st-text-muted block mb-0.5">
+                    Pegawai
+                  </span>
+                  <p className="st-text-secondary whitespace-pre-line max-h-24 overflow-y-auto">
+                    {notDuplicateConfirm.row.daftarPegawaiRingkas || '-'}
+                  </p>
+                </div>
+              </div>
+
+              <p className="st-text-secondary leading-relaxed">
+                Anda akan menandai surat tugas ini sebagai data yang sah dan BUKAN duplikat. Apakah Anda sudah memeriksa baris pembandingnya dengan teliti?
+              </p>
+            </div>
+
+            <div className="px-5 py-3.5 border-t st-border st-surface-muted flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setNotDuplicateConfirm(null);
+                  setMarkNotDuplicateError(null);
+                }}
+                className="min-h-[40px] px-4 py-2 text-xs font-semibold st-text-secondary st-surface border st-border rounded-lg hover:opacity-90 transition-colors"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMarkNotDuplicateError(null);
+                  setNotDuplicateConfirm((prev) =>
+                    prev ? { ...prev, step: 2 } : null
+                  );
+                }}
+                className="min-h-[40px] px-4 py-2 text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white rounded-lg transition-colors"
+              >
+                Lanjutkan Persetujuan (1/2)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {notDuplicateConfirm && notDuplicateConfirm.step === 2 && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="notdup-step2-title"
+        >
+          <div className="bg-white night:bg-[#fff9ec] dark:bg-slate-900 border-2 border-amber-400 dark:border-amber-600 rounded-xl max-w-md w-full shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 bg-amber-50 night:bg-amber-100/90 dark:bg-amber-950/70 border-b border-amber-200 dark:border-amber-800/80 flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-lg bg-amber-600 text-white flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <h3
+                  id="notdup-step2-title"
+                  className="text-sm sm:text-base font-bold text-amber-950 dark:text-amber-100 leading-snug"
+                >
+                  Peringatan Terakhir (2/2): Konfirmasi Data Sah!
+                </h3>
+              </div>
+              {!isMarkingNotDuplicate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotDuplicateConfirm(null);
+                    setMarkNotDuplicateError(null);
+                  }}
+                  className="p-1.5 rounded-md text-amber-800 dark:text-amber-300 hover:bg-amber-200/60 dark:hover:bg-amber-900/50 transition-colors"
+                  aria-label="Tutup dialog"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            <div className="p-5 space-y-3.5 text-sm">
+              <p className="text-amber-950 night:text-amber-950 dark:text-amber-100 font-medium leading-relaxed">
+                PERHATIAN: Setelah disetujui, tanda peringatan 'Berpotensi Ganda' pada baris ini akan dihilangkan permanen dari daftar Tracking Sheets. Pastikan data ini memang benar-benar penugasan berbeda (bukan salah input ganda).
+              </p>
+
+              <div className="p-3 rounded-lg bg-amber-50/70 night:bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs space-y-1">
+                <div className="font-semibold text-amber-950 dark:text-amber-200 line-clamp-2">
+                  {notDuplicateConfirm.row.namaKegiatan || '-'}
+                </div>
+                <div className="font-mono-tabular text-amber-800 dark:text-amber-300">
+                  ID Surat: {notDuplicateConfirm.row.idSurat || '-'}
+                </div>
+              </div>
+
+              {markNotDuplicateError && (
+                <div className="p-3 rounded-lg bg-red-100 dark:bg-red-950 border border-red-300 dark:border-red-700 text-xs text-red-800 dark:text-red-200 flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{markNotDuplicateError}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="px-5 py-3.5 bg-amber-50/50 night:bg-amber-50/80 dark:bg-amber-950/40 border-t border-amber-200 dark:border-amber-800/70 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={isMarkingNotDuplicate}
+                onClick={() => {
+                  setNotDuplicateConfirm(null);
+                  setMarkNotDuplicateError(null);
+                }}
+                className="min-h-[40px] px-4 py-2 text-xs font-semibold st-text-secondary st-surface border st-border rounded-lg hover:opacity-90 disabled:opacity-50 transition-colors"
+              >
+                Batal / Periksa Lagi
+              </button>
+              <button
+                type="button"
+                disabled={isMarkingNotDuplicate}
+                onClick={() => void handleConfirmMarkNotDuplicate()}
+                className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#0B5D3B] hover:bg-[#09492E] text-white rounded-lg disabled:opacity-60 transition-colors"
+              >
+                {isMarkingNotDuplicate ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    Menyimpan...
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    Ya, Konfirmasi Bukan Data Ganda (2/2)
                   </>
                 )}
               </button>

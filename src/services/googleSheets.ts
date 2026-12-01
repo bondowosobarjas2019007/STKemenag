@@ -10,6 +10,7 @@ import {
   formatRentangTanggal,
   formatTanggalIndo,
   parseDateRange,
+  parseFlexibleDate,
   toIsoDateString,
 } from '../utils/dateFormat';
 import { ADMIN_EMAIL, isAdminEmail } from './googleAuth';
@@ -66,6 +67,7 @@ export interface TrackedSuratRow {
   jumlahPegawai: number;
   daftarPegawaiRingkas: string;
   penandatangan: string;
+  bukanDataGanda?: boolean;
   rawDraft?: SuratTugasData;
 }
 
@@ -682,9 +684,14 @@ export async function fetchRowsForSheet(
   return values
     .map((row, idx) => {
       let rawDraft: SuratTugasData | undefined;
+      let bukanDataGanda = false;
       if (row[16]) {
         try {
-          rawDraft = JSON.parse(row[16]) as SuratTugasData;
+          const parsed = JSON.parse(row[16]) as Partial<SuratTugasData>;
+          bukanDataGanda = Boolean(parsed?.bukanDataGanda);
+          if (parsed && Array.isArray(parsed.pegawaiList)) {
+            rawDraft = parsed as SuratTugasData;
+          }
         } catch {
           rawDraft = undefined;
         }
@@ -706,6 +713,7 @@ export async function fetchRowsForSheet(
         jumlahPegawai: Number(row[13]) || 0,
         daftarPegawaiRingkas: row[14] || '',
         penandatangan: row[15] || '',
+        bukanDataGanda,
         rawDraft,
       };
     })
@@ -911,6 +919,82 @@ export async function deleteSuratRowDirect(
   );
 
   return { deletedRowNumber: targetRowNumber };
+}
+
+export async function markNotDuplicateDirect(
+  spreadsheetId: string,
+  year: string,
+  idSurat: string,
+  rowNumberHint: number | undefined,
+  accessToken: string
+): Promise<{ updatedRows: number[] }> {
+  const cleanId = idSurat.trim();
+  if (!cleanId) {
+    throw new Error('ID Surat tidak valid untuk disetujui.');
+  }
+  const escaped = `'${year.replace(/'/g, "''")}'`;
+  const data = await googleFetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(
+      spreadsheetId
+    )}/values/${encodeURIComponent(`${escaped}!A2:Q`)}`,
+    accessToken
+  );
+
+  const values: string[][] = Array.isArray(data.values) ? data.values : [];
+  const targetRowNumbers: number[] = [];
+
+  values.forEach((r, idx) => {
+    if (String(r[1] || '').trim() === cleanId) {
+      targetRowNumbers.push(idx + 2);
+    }
+  });
+
+  if (
+    targetRowNumbers.length === 0 &&
+    typeof rowNumberHint === 'number' &&
+    rowNumberHint >= 2 &&
+    values[rowNumberHint - 2] &&
+    String(values[rowNumberHint - 2][1] || '').trim() === cleanId
+  ) {
+    targetRowNumbers.push(rowNumberHint);
+  }
+
+  if (targetRowNumbers.length === 0) {
+    throw new Error(
+      `Data dengan ID Surat "${cleanId}" tidak ditemukan di sheet ${year}.`
+    );
+  }
+
+  for (const rowNum of targetRowNumbers) {
+    const existingRaw = values[rowNum - 2]?.[16] || '';
+    let dataObj: Record<string, unknown> = { id: cleanId };
+    if (existingRaw) {
+      try {
+        const parsed = JSON.parse(existingRaw);
+        if (parsed && typeof parsed === 'object') {
+          dataObj = parsed as Record<string, unknown>;
+        }
+      } catch {
+        dataObj = { id: cleanId };
+      }
+    }
+    dataObj.bukanDataGanda = true;
+
+    await googleFetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(
+        spreadsheetId
+      )}/values/${encodeURIComponent(`${escaped}!Q${rowNum}`)}?valueInputOption=USER_ENTERED`,
+      accessToken,
+      {
+        method: 'PUT',
+        body: JSON.stringify({
+          values: [[JSON.stringify(dataObj)]],
+        }),
+      }
+    );
+  }
+
+  return { updatedRows: targetRowNumbers };
 }
 
 export async function appendBatchSuratToYearSheet(
@@ -1353,9 +1437,14 @@ export async function fetchBridgeYearRows(
     .map((entry) => {
       const row = entry.values || [];
       let rawDraft: SuratTugasData | undefined;
+      let bukanDataGanda = false;
       if (row[16]) {
         try {
-          rawDraft = JSON.parse(row[16]) as SuratTugasData;
+          const parsed = JSON.parse(row[16]) as Partial<SuratTugasData>;
+          bukanDataGanda = Boolean(parsed?.bukanDataGanda);
+          if (parsed && Array.isArray(parsed.pegawaiList)) {
+            rawDraft = parsed as SuratTugasData;
+          }
         } catch {
           rawDraft = undefined;
         }
@@ -1377,6 +1466,7 @@ export async function fetchBridgeYearRows(
         jumlahPegawai: Number(row[13]) || 0,
         daftarPegawaiRingkas: row[14] || '',
         penandatangan: row[15] || '',
+        bukanDataGanda,
         rawDraft,
       };
     })
@@ -1593,5 +1683,305 @@ export async function deleteSuratViaBridge(
     );
   }
   return data;
+}
+
+export interface BridgeMarkNotDuplicateResponse {
+  ok: boolean;
+  idSurat?: string;
+  tahun?: string;
+  bukanDataGanda?: boolean;
+  updatedRows?: number[];
+  error?: string;
+}
+
+export async function markNotDuplicateViaBridge(
+  tahun: string,
+  idSurat: string,
+  customWebhookUrl?: string
+): Promise<BridgeMarkNotDuplicateResponse> {
+  let res: Response;
+  try {
+    res = await fetch('/api/sheets-tracking', {
+      method: 'POST',
+      headers: buildBridgeHeaders(customWebhookUrl),
+      body: JSON.stringify({
+        action: 'mark_not_duplicate',
+        tahun,
+        idSurat,
+      }),
+    });
+  } catch (err) {
+    throw new Error(
+      err instanceof Error
+        ? `Koneksi ke server Google Sheets terputus (${err.message}).`
+        : 'Tidak dapat terhubung ke jaringan atau jembatan Google Sheets.'
+    );
+  }
+
+  const data = (await res
+    .json()
+    .catch(() => ({}))) as BridgeMarkNotDuplicateResponse;
+  if (!res.ok || data.ok === false) {
+    throw new Error(
+      data?.error ||
+        `Gagal menyimpan status bukan data ganda ke Google Sheets (HTTP ${res.status}).`
+    );
+  }
+  return data;
+}
+
+const BUKAN_DATA_GANDA_STORAGE_KEY = 'situgas_kemenag_jember_bukan_ganda_v1';
+
+export function makeBukanDataGandaKey(tahun: string, idSurat: string): string {
+  return `${tahun.trim()}::${idSurat.trim()}`;
+}
+
+export function loadLocalBukanDataGandaKeys(): string[] {
+  try {
+    const raw = localStorage.getItem(BUKAN_DATA_GANDA_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveLocalBukanDataGandaKey(
+  tahun: string,
+  idSurat: string
+): string[] {
+  const key = makeBukanDataGandaKey(tahun, idSurat);
+  const existing = loadLocalBukanDataGandaKeys();
+  if (!existing.includes(key)) {
+    const updated = [...existing, key];
+    try {
+      localStorage.setItem(BUKAN_DATA_GANDA_STORAGE_KEY, JSON.stringify(updated));
+    } catch {
+      // ignore storage quota errors
+    }
+    return updated;
+  }
+  return existing;
+}
+
+function normDupText(val?: string | null): string {
+  const cleaned = (val || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (
+    !cleaned ||
+    cleaned === '-' ||
+    cleaned === 'nihil' ||
+    cleaned === 'tidak ada' ||
+    cleaned === 'n a'
+  ) {
+    return '';
+  }
+  return cleaned;
+}
+
+function normDupDate(val?: string | null): string {
+  const raw = (val || '').trim();
+  if (!raw || raw === '-') return '';
+  const parsed = parseFlexibleDate(raw);
+  if (parsed) return toIsoDateString(parsed);
+  return normDupText(raw);
+}
+
+function normDupDasarNomor(val?: string | null): string {
+  const cleaned = (val || '').trim().toLowerCase().replace(/\s+/g, '');
+  if (
+    !cleaned ||
+    cleaned === '-' ||
+    cleaned === 'nihil' ||
+    cleaned === 'tidakada' ||
+    cleaned === 'n/a' ||
+    cleaned === 'na' ||
+    cleaned === 'lisan'
+  ) {
+    return '';
+  }
+  return cleaned;
+}
+
+function extractDupPegawaiTokens(row: TrackedSuratRow): {
+  nips: Set<string>;
+  names: Set<string>;
+} {
+  const nips = new Set<string>();
+  const names = new Set<string>();
+
+  if (row.rawDraft && Array.isArray(row.rawDraft.pegawaiList)) {
+    for (const p of row.rawDraft.pegawaiList) {
+      const nip = normalizeNip(p.nip || '');
+      if (nip.length >= 5) nips.add(nip);
+      const nama = normDupText(p.nama);
+      if (nama && nama !== 'terlampir') names.add(nama);
+    }
+  }
+
+  const lines = (row.daftarPegawaiRingkas || '').split(/\n|;/);
+  for (const line of lines) {
+    const parenMatches = line.matchAll(/\(([^)]+)\)/g);
+    for (const m of parenMatches) {
+      const nip = normalizeNip(m[1] || '');
+      if (nip.length >= 5) nips.add(nip);
+    }
+    const cleanName = normDupText(
+      line.replace(/^\d+\.\s*/, '').replace(/\([^)]*\)/g, '')
+    );
+    if (cleanName && cleanName !== 'terlampir') {
+      names.add(cleanName);
+    }
+  }
+
+  return { nips, names };
+}
+
+function hasPegawaiTokenOverlap(
+  a: { nips: Set<string>; names: Set<string> },
+  b: { nips: Set<string>; names: Set<string> }
+): boolean {
+  for (const nip of a.nips) {
+    if (b.nips.has(nip)) return true;
+  }
+  for (const name of a.names) {
+    if (b.names.has(name)) return true;
+  }
+  return false;
+}
+
+export function detectPotentialDuplicateRows<T extends TrackedSuratRow>(
+  rows: T[],
+  selectedYear: string,
+  localApprovedKeys: Set<string>
+): Map<T, string[]> {
+  const result = new Map<T, Set<string>>();
+
+  const addMatch = (rowA: T, rowB: T) => {
+    const idA = (rowA.idSurat || '').trim() || `Baris #${rowA.rowNumber || '-'}`;
+    const idB = (rowB.idSurat || '').trim() || `Baris #${rowB.rowNumber || '-'}`;
+    if (!result.has(rowA)) result.set(rowA, new Set());
+    if (!result.has(rowB)) result.set(rowB, new Set());
+    result.get(rowA)!.add(idB);
+    result.get(rowB)!.add(idA);
+  };
+
+  interface RowMeta {
+    row: T;
+    id: string;
+    kegiatan: string;
+    tglMulai: string;
+    tglSelesai: string;
+    dasarNomor: string;
+    pegawai: { nips: Set<string>; names: Set<string> };
+  }
+
+  const eligible: RowMeta[] = [];
+  for (const row of rows) {
+    const id = (row.idSurat || '').trim();
+    const approved = Boolean(
+      row.bukanDataGanda ||
+        row.rawDraft?.bukanDataGanda ||
+        (id &&
+          (localApprovedKeys.has(makeBukanDataGandaKey(selectedYear, id)) ||
+            localApprovedKeys.has(id)))
+    );
+    if (approved) continue;
+
+    const kegiatan = normDupText(row.namaKegiatan || row.rawDraft?.namaKegiatan);
+    const tglMulai = normDupDate(row.tanggalMulai || row.rawDraft?.tanggalMulai);
+    const tglSelesai =
+      normDupDate(row.tanggalSelesai || row.rawDraft?.tanggalSelesai) || tglMulai;
+    const dasarNomor = normDupDasarNomor(
+      row.dasarNomor || row.rawDraft?.dasarNomor
+    );
+    const pegawai = extractDupPegawaiTokens(row);
+
+    eligible.push({
+      row,
+      id,
+      kegiatan,
+      tglMulai,
+      tglSelesai,
+      dasarNomor,
+      pegawai,
+    });
+  }
+
+  // 1. Exact same non-empty ID Surat
+  const byId = new Map<string, RowMeta[]>();
+  for (const item of eligible) {
+    if (!item.id) continue;
+    const list = byId.get(item.id) || [];
+    list.push(item);
+    byId.set(item.id, list);
+  }
+  for (const group of byId.values()) {
+    if (group.length < 2) continue;
+    for (let i = 0; i < group.length; i++) {
+      for (let j = i + 1; j < group.length; j++) {
+        addMatch(group[i].row, group[j].row);
+      }
+    }
+  }
+
+  // 2. Same normalized Nama Kegiatan + Tanggal Mulai/Selesai + (Pegawai overlap OR Nomor Dasar)
+  const byKegiatanDates = new Map<string, RowMeta[]>();
+  for (const item of eligible) {
+    if (!item.kegiatan || !item.tglMulai) continue;
+    const key = `${item.kegiatan}||${item.tglMulai}||${item.tglSelesai}`;
+    const list = byKegiatanDates.get(key) || [];
+    list.push(item);
+    byKegiatanDates.set(key, list);
+  }
+  for (const group of byKegiatanDates.values()) {
+    if (group.length < 2) continue;
+    for (let i = 0; i < group.length; i++) {
+      for (let j = i + 1; j < group.length; j++) {
+        const a = group[i];
+        const b = group[j];
+        const sameDasar = Boolean(a.dasarNomor && a.dasarNomor === b.dasarNomor);
+        const pegawaiOverlap = hasPegawaiTokenOverlap(a.pegawai, b.pegawai);
+        if (pegawaiOverlap || sameDasar) {
+          addMatch(a.row, b.row);
+        }
+      }
+    }
+  }
+
+  // 3. Same specific Nomor Dasar + Tanggal Mulai + Pegawai overlap (catches slight title variations)
+  const byDasarDate = new Map<string, RowMeta[]>();
+  for (const item of eligible) {
+    if (item.dasarNomor.length < 4 || !item.tglMulai) continue;
+    const key = `${item.dasarNomor}||${item.tglMulai}`;
+    const list = byDasarDate.get(key) || [];
+    list.push(item);
+    byDasarDate.set(key, list);
+  }
+  for (const group of byDasarDate.values()) {
+    if (group.length < 2) continue;
+    for (let i = 0; i < group.length; i++) {
+      for (let j = i + 1; j < group.length; j++) {
+        const a = group[i];
+        const b = group[j];
+        if (hasPegawaiTokenOverlap(a.pegawai, b.pegawai)) {
+          addMatch(a.row, b.row);
+        }
+      }
+    }
+  }
+
+  const out = new Map<T, string[]>();
+  for (const [row, ids] of result.entries()) {
+    out.set(row, Array.from(ids));
+  }
+  return out;
 }
 

@@ -190,6 +190,65 @@ function doPost(e) {
       });
     }
 
+    if (action === 'mark_not_duplicate') {
+      const idSurat = String(body.idSurat || body.suratId || '').trim();
+      if (!idSurat) {
+        return jsonOut_({
+          ok: false,
+          error: 'ID Surat tidak ditemukan untuk disetujui sebagai bukan data ganda.',
+        });
+      }
+      const sheet = ss.getSheetByName(year);
+      if (!sheet || sheet.getLastRow() < 2) {
+        return jsonOut_({
+          ok: false,
+          error: 'Sheet atau baris data tidak ditemukan di Google Spreadsheet.',
+        });
+      }
+      const lastRow = sheet.getLastRow();
+      const idValues = sheet.getRange(2, 2, lastRow - 1, 1).getValues();
+      const updatedRows = [];
+      for (let i = 0; i < idValues.length; i++) {
+        if (String(idValues[i][0]).trim() === idSurat) {
+          const rowNum = i + 2;
+          const jsonCell = sheet.getRange(rowNum, HEADERS.length);
+          const rawJson = String(jsonCell.getValue() || '').trim();
+          let dataObj = { id: idSurat };
+          if (rawJson) {
+            try {
+              const parsed = JSON.parse(rawJson);
+              if (parsed && typeof parsed === 'object') {
+                dataObj = parsed;
+              }
+            } catch (e) {
+              dataObj = { id: idSurat };
+            }
+          }
+          dataObj.bukanDataGanda = true;
+          jsonCell.setValue(JSON.stringify(dataObj));
+          updatedRows.push(rowNum);
+        }
+      }
+      if (updatedRows.length === 0) {
+        return jsonOut_({
+          ok: false,
+          error:
+            'Data dengan ID Surat "' + idSurat + '" tidak ditemukan di sheet ' + year + '.',
+        });
+      }
+      return jsonOut_({
+        ok: true,
+        idSurat: idSurat,
+        tahun: year,
+        bukanDataGanda: true,
+        updatedRows: updatedRows,
+        spreadsheetId: ss.getId(),
+        title: ss.getName(),
+        spreadsheetUrl: ss.getUrl(),
+        sheets: getSheetsList_(ss),
+      });
+    }
+
     const rowValues = Array.isArray(body.rowValues) ? body.rowValues : [];
     const suratId = String(body.suratId || body.idSurat || '').trim();
     const overwriteConfirmed = Boolean(body.overwriteConfirmed);
