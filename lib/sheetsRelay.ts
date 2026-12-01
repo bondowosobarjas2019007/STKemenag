@@ -108,9 +108,11 @@ export async function handleRelayGet(params: RelayGetParams) {
 }
 
 export interface RelayPostPayload {
-  action?: 'upsert' | 'ensureYear';
+  action?: 'upsert' | 'ensureYear' | 'delete';
   year?: string;
+  tahun?: string;
   suratId?: string;
+  idSurat?: string;
   recordType?: 'ST' | 'SPD';
   spdId?: string;
   rowValues?: (string | number)[];
@@ -135,8 +137,13 @@ export async function handleRelayPost(
     };
   }
 
-  const action = payload.action === 'ensureYear' ? 'ensureYear' : 'upsert';
-  const year = String(payload.year || new Date().getFullYear()).trim();
+  const action =
+    payload.action === 'ensureYear'
+      ? 'ensureYear'
+      : payload.action === 'delete'
+      ? 'delete'
+      : 'upsert';
+  const year = String(payload.tahun || payload.year || new Date().getFullYear()).trim();
 
   if (!/^\d{4}$/.test(year)) {
     return {
@@ -145,7 +152,9 @@ export async function handleRelayPost(
     };
   }
 
-  const effectiveId = payload.spdId || payload.suratId;
+  const effectiveId = String(
+    payload.idSurat || payload.spdId || payload.suratId || ''
+  ).trim();
   if (action === 'upsert') {
     if (
       !effectiveId ||
@@ -155,6 +164,13 @@ export async function handleRelayPost(
       return {
         status: 400,
         body: { ok: false, error: 'Data tidak lengkap untuk disimpan ke Google Sheets.' },
+      };
+    }
+  } else if (action === 'delete') {
+    if (!effectiveId) {
+      return {
+        status: 400,
+        body: { ok: false, error: 'ID Surat wajib diisi untuk menghapus data dari Google Sheets.' },
       };
     }
   }
@@ -168,7 +184,9 @@ export async function handleRelayPost(
     body: JSON.stringify({
       action,
       year,
+      tahun: year,
       suratId: effectiveId,
+      idSurat: effectiveId,
       recordType: payload.recordType || 'ST',
       spdId: payload.spdId || (payload.recordType === 'SPD' ? effectiveId : undefined),
       rowValues: payload.rowValues,

@@ -127,7 +127,7 @@ function doPost(e) {
     const body = JSON.parse(raw);
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const action = body.action || 'upsert';
-    const year = String(body.year || new Date().getFullYear()).trim();
+    const year = String(body.tahun || body.year || new Date().getFullYear()).trim();
 
     if (action === 'ensureYear') {
       const ensured = getOrCreateYearSheet_(ss, year);
@@ -141,8 +141,57 @@ function doPost(e) {
       });
     }
 
+    if (action === 'delete') {
+      const idSurat = String(body.idSurat || body.suratId || '').trim();
+      if (!idSurat) {
+        return jsonOut_({ ok: false, error: 'ID Surat tidak ditemukan untuk dihapus.' });
+      }
+      const sheet = ss.getSheetByName(year);
+      if (!sheet || sheet.getLastRow() < 2) {
+        return jsonOut_({
+          ok: false,
+          error: 'Sheet atau baris data tidak ditemukan di Google Spreadsheet.',
+        });
+      }
+      const lastRow = sheet.getLastRow();
+      const idValues = sheet.getRange(2, 2, lastRow - 1, 1).getValues();
+      let targetRowNumber = null;
+      for (let i = 0; i < idValues.length; i++) {
+        if (String(idValues[i][0]).trim() === idSurat) {
+          targetRowNumber = i + 2;
+          break;
+        }
+      }
+      if (targetRowNumber === null) {
+        return jsonOut_({
+          ok: false,
+          error: 'Data dengan ID Surat "' + idSurat + '" tidak ditemukan di sheet ' + year + '.',
+        });
+      }
+      sheet.deleteRow(targetRowNumber);
+      const remainingLastRow = sheet.getLastRow();
+      if (remainingLastRow >= 2) {
+        const count = remainingLastRow - 1;
+        const numbers = [];
+        for (let r = 0; r < count; r++) {
+          numbers.push([r + 1]);
+        }
+        sheet.getRange(2, 1, count, 1).setValues(numbers);
+      }
+      return jsonOut_({
+        ok: true,
+        deletedRowNumber: targetRowNumber,
+        idSurat: idSurat,
+        tahun: year,
+        spreadsheetId: ss.getId(),
+        title: ss.getName(),
+        spreadsheetUrl: ss.getUrl(),
+        sheets: getSheetsList_(ss),
+      });
+    }
+
     const rowValues = Array.isArray(body.rowValues) ? body.rowValues : [];
-    const suratId = String(body.suratId || '').trim();
+    const suratId = String(body.suratId || body.idSurat || '').trim();
     const overwriteConfirmed = Boolean(body.overwriteConfirmed);
 
     if (!suratId || rowValues.length === 0) {

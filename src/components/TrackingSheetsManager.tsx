@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   AlertCircle,
+  AlertTriangle,
   Briefcase,
   Check,
   ChevronDown,
@@ -19,8 +20,10 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  Trash2,
   Upload,
   Wrench,
+  X,
 } from 'lucide-react';
 import { useViewport } from '../contexts/ViewportContext';
 import {
@@ -66,6 +69,7 @@ interface TrackingSheetsManagerProps {
   onRefreshRows: () => void;
   onLoadTrackedDraft: (draft: SuratTugasData, asTemplateCopy: boolean) => void;
   onOpenSpd?: (draft: SuratTugasData) => void;
+  onDeleteTrackedRow?: (row: TrackedSuratRow) => Promise<void>;
 }
 
 const KRITERIA_LABELS: Record<KriteriaKeberangkatan, string> = {
@@ -106,6 +110,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
   onRefreshRows,
   onLoadTrackedDraft,
   onOpenSpd,
+  onDeleteTrackedRow,
 }) => {
   const { isMobileLayout } = useViewport();
   const [query, setQuery] = useState('');
@@ -120,6 +125,30 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
   const [copiedScript, setCopiedScript] = useState(false);
   const [includeUnsyncedMigrasi, setIncludeUnsyncedMigrasi] = useState(false);
   const [visibleRowCount, setVisibleRowCount] = useState(TABLE_PAGE_SIZE);
+  const [deleteConfirm, setDeleteConfirm] = useState<{
+    row: TrackedSuratRow;
+    step: 1 | 2;
+  } | null>(null);
+  const [isDeletingRow, setIsDeletingRow] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const handleConfirmPermanentDelete = async () => {
+    if (!deleteConfirm || !onDeleteTrackedRow || isDeletingRow) return;
+    setIsDeletingRow(true);
+    setDeleteError(null);
+    try {
+      await onDeleteTrackedRow(deleteConfirm.row);
+      setDeleteConfirm(null);
+    } catch (err) {
+      setDeleteError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal menghapus data dari Google Spreadsheet.'
+      );
+    } finally {
+      setIsDeletingRow(false);
+    }
+  };
 
   useEffect(() => {
     setVisibleRowCount(TABLE_PAGE_SIZE);
@@ -878,7 +907,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                         <th className="py-2.5 px-4">Kegiatan &amp; Dasar</th>
                         <th className="py-2.5 px-4">Pegawai Berangkat</th>
                         <th className="py-2.5 px-4">Tujuan &amp; Jadwal</th>
-                        <th className="py-2.5 px-4 text-right w-40">Aksi</th>
+                        <th className="py-2.5 px-4 text-right w-44">Aksi</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 night:divide-[#e4d5b3] dark:divide-slate-700/70 text-sm">
@@ -925,35 +954,52 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                             </div>
                           </td>
                           <td className="py-3 px-4 align-top text-right">
-                            {row.rawDraft ? (
-                              <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
-                                {onOpenSpd && (
+                            <div className="inline-flex flex-col items-end gap-1.5">
+                              {row.rawDraft ? (
+                                <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
+                                  {onOpenSpd && (
+                                    <button
+                                      type="button"
+                                      onClick={() => onOpenSpd(row.rawDraft!)}
+                                      className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-amber-800 dark:text-amber-300 bg-amber-50 night:bg-amber-900/15 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/50 rounded-md transition-colors whitespace-nowrap shrink-0 border border-amber-200/60 dark:border-amber-800/40"
+                                      title="Buat SPD (Surat Perjalanan Dinas) dari ST ini"
+                                    >
+                                      <Briefcase className="w-3.5 h-3.5" />
+                                      Buat SPD
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
-                                    onClick={() => onOpenSpd(row.rawDraft!)}
-                                    className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-amber-800 dark:text-amber-300 bg-amber-50 night:bg-amber-900/15 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/50 rounded-md transition-colors whitespace-nowrap shrink-0 border border-amber-200/60 dark:border-amber-800/40"
-                                    title="Buat SPD (Surat Perjalanan Dinas) dari ST ini"
+                                    onClick={() =>
+                                      onLoadTrackedDraft(row.rawDraft!, !isAdminMode)
+                                    }
+                                    className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 night:bg-emerald-900/15 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 rounded-md transition-colors whitespace-nowrap shrink-0"
                                   >
-                                    <Briefcase className="w-3.5 h-3.5" />
-                                    Buat SPD
+                                    <FolderOpen className="w-3.5 h-3.5" />
+                                    {isAdminMode ? 'Buka di Editor' : 'Salin ke Editor'}
                                   </button>
-                                )}
+                                </div>
+                              ) : (
+                                <span className="text-[11px] st-text-muted">
+                                  Hanya arsip tabel
+                                </span>
+                              )}
+
+                              {onDeleteTrackedRow && !row.isLocalMigrasiOnly && (
                                 <button
                                   type="button"
-                                  onClick={() =>
-                                    onLoadTrackedDraft(row.rawDraft!, !isAdminMode)
-                                  }
-                                  className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 night:bg-emerald-900/15 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 rounded-md transition-colors whitespace-nowrap shrink-0"
+                                  onClick={() => {
+                                    setDeleteError(null);
+                                    setDeleteConfirm({ row, step: 1 });
+                                  }}
+                                  className="min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-700 night:text-red-800 dark:text-red-300 bg-red-50 night:bg-red-100/80 dark:bg-red-950/40 hover:bg-red-100 night:hover:bg-red-200/80 dark:hover:bg-red-900/50 rounded-md transition-colors whitespace-nowrap shrink-0 border border-red-200/80 night:border-red-300 dark:border-red-800/50"
+                                  title="Hapus data ganda dari Google Spreadsheet"
                                 >
-                                  <FolderOpen className="w-3.5 h-3.5" />
-                                  {isAdminMode ? 'Buka di Editor' : 'Salin ke Editor'}
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  Hapus
                                 </button>
-                              </div>
-                            ) : (
-                              <span className="text-[11px] st-text-muted">
-                                Hanya arsip tabel
-                              </span>
-                            )}
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -983,6 +1029,184 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
             )}
           </div>
         </>
+      )}
+
+      {deleteConfirm && deleteConfirm.step === 1 && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-step1-title"
+        >
+          <div className="st-surface border st-border rounded-xl max-w-md w-full shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b st-border st-surface-muted flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-lg bg-amber-100 night:bg-amber-200/70 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <h3
+                  id="delete-step1-title"
+                  className="text-sm sm:text-base font-bold st-text-primary leading-snug"
+                >
+                  Peringatan 1/2: Hapus Data Surat Tugas?
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteConfirm(null);
+                  setDeleteError(null);
+                }}
+                className="p-1.5 rounded-md st-text-muted hover:st-text-primary hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+                aria-label="Tutup dialog"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3.5 text-sm">
+              <div className="p-3.5 rounded-lg border st-border st-surface-muted space-y-1.5">
+                <div>
+                  <span className="text-[11px] font-semibold uppercase tracking-wide st-text-muted block">
+                    Judul Kegiatan
+                  </span>
+                  <p className="text-sm font-semibold st-text-primary leading-snug">
+                    {deleteConfirm.row.namaKegiatan || '-'}
+                  </p>
+                </div>
+                <div className="pt-1 border-t st-border">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide st-text-muted">
+                    ID Surat:{' '}
+                  </span>
+                  <span className="text-xs font-mono-tabular font-semibold st-text-primary">
+                    {deleteConfirm.row.idSurat || '-'}
+                  </span>
+                </div>
+              </div>
+
+              <p className="st-text-secondary leading-relaxed">
+                Apakah Anda yakin ingin menghapus catatan surat ini?
+              </p>
+            </div>
+
+            <div className="px-5 py-3.5 border-t st-border st-surface-muted flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteConfirm(null);
+                  setDeleteError(null);
+                }}
+                className="min-h-[40px] px-4 py-2 text-xs font-semibold st-text-secondary st-surface border st-border rounded-lg hover:opacity-90 transition-colors"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteError(null);
+                  setDeleteConfirm((prev) =>
+                    prev ? { ...prev, step: 2 } : null
+                  );
+                }}
+                className="min-h-[40px] px-4 py-2 text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white rounded-lg transition-colors"
+              >
+                Lanjutkan Hapus (1/2)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteConfirm && deleteConfirm.step === 2 && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-step2-title"
+        >
+          <div className="bg-white night:bg-[#fff9ec] dark:bg-slate-900 border-2 border-red-400 dark:border-red-700 rounded-xl max-w-md w-full shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 bg-red-50 night:bg-red-100/90 dark:bg-red-950/70 border-b border-red-200 dark:border-red-800/80 flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-lg bg-red-600 text-white flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <h3
+                  id="delete-step2-title"
+                  className="text-sm sm:text-base font-bold text-red-900 dark:text-red-100 leading-snug"
+                >
+                  Peringatan Terakhir (2/2): Penghapusan Permanen!
+                </h3>
+              </div>
+              {!isDeletingRow && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeleteConfirm(null);
+                    setDeleteError(null);
+                  }}
+                  className="p-1.5 rounded-md text-red-700 dark:text-red-300 hover:bg-red-200/60 dark:hover:bg-red-900/50 transition-colors"
+                  aria-label="Tutup dialog"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            <div className="p-5 space-y-3.5 text-sm">
+              <p className="text-red-900 night:text-red-950 dark:text-red-100 font-medium leading-relaxed">
+                Data yang dihapus dari Google Spreadsheet tidak dapat dikembalikan lagi. Pastikan ini memang data ganda.
+              </p>
+
+              <div className="p-3 rounded-lg bg-red-50/70 night:bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-xs space-y-1">
+                <div className="font-semibold text-red-900 dark:text-red-200 line-clamp-2">
+                  {deleteConfirm.row.namaKegiatan || '-'}
+                </div>
+                <div className="font-mono-tabular text-red-700 dark:text-red-300">
+                  ID Surat: {deleteConfirm.row.idSurat || '-'}
+                </div>
+              </div>
+
+              {deleteError && (
+                <div className="p-3 rounded-lg bg-red-100 dark:bg-red-950 border border-red-300 dark:border-red-700 text-xs text-red-800 dark:text-red-200 flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{deleteError}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="px-5 py-3.5 bg-red-50/50 night:bg-red-50/80 dark:bg-red-950/40 border-t border-red-200 dark:border-red-800/70 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={isDeletingRow}
+                onClick={() => {
+                  setDeleteConfirm(null);
+                  setDeleteError(null);
+                }}
+                className="min-h-[40px] px-4 py-2 text-xs font-semibold st-text-secondary st-surface border st-border rounded-lg hover:opacity-90 disabled:opacity-50 transition-colors"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingRow}
+                onClick={() => void handleConfirmPermanentDelete()}
+                className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-red-600 hover:bg-red-700 text-white rounded-lg disabled:opacity-60 transition-colors"
+              >
+                {isDeletingRow ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    Menghapus...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Ya, Hapus Permanen Sekarang
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

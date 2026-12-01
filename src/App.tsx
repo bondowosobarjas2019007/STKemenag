@@ -62,6 +62,8 @@ import {
 import {
   appendSuratToYearSheet,
   checkExistingRecordRow,
+  deleteSuratRowDirect,
+  deleteSuratViaBridge,
   DuplicateSuratMatch,
   ensureBridgeYearSheet,
   ensureYearSheet,
@@ -1253,6 +1255,38 @@ export default function App() {
     }
 
     setNeedsAuth(true);
+  };
+
+  const handleDeleteTrackedRow = async (row: TrackedSuratRow) => {
+    const tahunSurat = selectedYear || String(new Date().getFullYear());
+    const idSurat = (row.idSurat || '').trim();
+    if (!idSurat) {
+      throw new Error('Baris ini tidak memiliki ID Surat yang valid untuk dihapus.');
+    }
+
+    const token = getAccessToken();
+    if (bridgeConnected) {
+      await deleteSuratViaBridge(tahunSurat, idSurat, customBridgeHeader);
+    } else if (isOwner && token && spreadsheet) {
+      await deleteSuratRowDirect(
+        spreadsheet.spreadsheetId,
+        tahunSurat,
+        idSurat,
+        row.rowNumber,
+        token
+      );
+    } else {
+      throw new Error(
+        'Koneksi ke Google Apps Script atau Google Spreadsheet belum aktif. Silakan hubungkan terlebih dahulu.'
+      );
+    }
+
+    setSheetRows((prev) =>
+      prev.filter(
+        (r) => !(r.idSurat === row.idSurat && r.rowNumber === row.rowNumber)
+      )
+    );
+    showToast('Data berhasil dihapus');
   };
 
   const handleKriteriaChange = (nextKriteria: KriteriaKeberangkatan) => {
@@ -2783,6 +2817,7 @@ export default function App() {
               );
             }}
             onOpenSpd={handleOpenSpd}
+            onDeleteTrackedRow={handleDeleteTrackedRow}
           />
         </main>
       )}

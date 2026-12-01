@@ -836,6 +836,83 @@ export async function updateExistingSuratRow(
   );
 }
 
+export async function deleteSuratRowDirect(
+  spreadsheetId: string,
+  year: string,
+  idSurat: string,
+  rowNumberHint: number | undefined,
+  accessToken: string
+): Promise<{ deletedRowNumber: number }> {
+  const cleanId = idSurat.trim();
+  if (!cleanId) {
+    throw new Error('ID Surat tidak valid untuk dihapus.');
+  }
+  const summary = await getSpreadsheetMetadata(spreadsheetId, accessToken);
+  const sheetTab = summary.sheets.find((s) => s.title === year);
+  if (!sheetTab) {
+    throw new Error(`Sheet tahun "${year}" tidak ditemukan di Google Spreadsheet.`);
+  }
+
+  const escaped = `'${year.replace(/'/g, "''")}'`;
+  const data = await googleFetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(
+      spreadsheetId
+    )}/values/${encodeURIComponent(`${escaped}!A2:B`)}`,
+    accessToken
+  );
+
+  const values: string[][] = Array.isArray(data.values) ? data.values : [];
+  let targetRowNumber: number | null = null;
+
+  if (
+    typeof rowNumberHint === 'number' &&
+    rowNumberHint >= 2 &&
+    values[rowNumberHint - 2] &&
+    String(values[rowNumberHint - 2][1] || '').trim() === cleanId
+  ) {
+    targetRowNumber = rowNumberHint;
+  } else {
+    const foundIdx = values.findIndex(
+      (r) => String(r[1] || '').trim() === cleanId
+    );
+    if (foundIdx !== -1) {
+      targetRowNumber = foundIdx + 2;
+    }
+  }
+
+  if (targetRowNumber === null) {
+    throw new Error(
+      `Data dengan ID Surat "${cleanId}" tidak ditemukan di sheet ${year}.`
+    );
+  }
+
+  await googleFetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(
+      spreadsheetId
+    )}:batchUpdate`,
+    accessToken,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        requests: [
+          {
+            deleteDimension: {
+              range: {
+                sheetId: sheetTab.sheetId,
+                dimension: 'ROWS',
+                startIndex: targetRowNumber - 1,
+                endIndex: targetRowNumber,
+              },
+            },
+          },
+        ],
+      }),
+    }
+  );
+
+  return { deletedRowNumber: targetRowNumber };
+}
+
 export async function appendBatchSuratToYearSheet(
   spreadsheetId: string,
   year: string,
@@ -1467,6 +1544,52 @@ export async function upsertSpdViaBridge(
     throw new Error(
       data?.error ||
         `Gagal menyimpan data SPD ke Google Sheets (HTTP ${res.status}).`
+    );
+  }
+  return data;
+}
+
+export interface BridgeDeleteResponse {
+  ok: boolean;
+  deletedRowNumber?: number;
+  idSurat?: string;
+  tahun?: string;
+  spreadsheetId?: string;
+  title?: string;
+  spreadsheetUrl?: string;
+  sheets?: SheetTabInfo[];
+  error?: string;
+}
+
+export async function deleteSuratViaBridge(
+  tahun: string,
+  idSurat: string,
+  customWebhookUrl?: string
+): Promise<BridgeDeleteResponse> {
+  let res: Response;
+  try {
+    res = await fetch('/api/sheets-tracking', {
+      method: 'POST',
+      headers: buildBridgeHeaders(customWebhookUrl),
+      body: JSON.stringify({
+        action: 'delete',
+        tahun,
+        idSurat,
+      }),
+    });
+  } catch (err) {
+    throw new Error(
+      err instanceof Error
+        ? `Koneksi ke server Google Sheets terputus (${err.message}).`
+        : 'Tidak dapat terhubung ke jaringan atau jembatan Google Sheets.'
+    );
+  }
+
+  const data = (await res.json().catch(() => ({}))) as BridgeDeleteResponse;
+  if (!res.ok || data.ok === false) {
+    throw new Error(
+      data?.error ||
+        `Gagal menghapus data dari Google Sheets (HTTP ${res.status}).`
     );
   }
   return data;
