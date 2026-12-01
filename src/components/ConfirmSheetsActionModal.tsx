@@ -285,7 +285,9 @@ interface DuplicateSuratWarningModalProps {
   rowNumber: number;
   targetYear: string;
   namaKegiatan: string;
-  matchedBy: 'id' | 'fingerprint' | 'both';
+  existingIdSurat?: string;
+  existingPegawai?: string;
+  matchedBy: 'id' | 'fingerprint' | 'both' | 'core_content';
   source: 'sheets' | 'local_tercatat';
   busyAction: 'download_only' | 'overwrite' | 'save_new' | null;
   errorMessage: string | null;
@@ -304,6 +306,8 @@ export const DuplicateSuratWarningModal: React.FC<
   rowNumber,
   targetYear,
   namaKegiatan,
+  existingIdSurat,
+  existingPegawai,
   matchedBy,
   source,
   busyAction,
@@ -337,7 +341,9 @@ export const DuplicateSuratWarningModal: React.FC<
               id="duplicate-surat-title"
               className="text-sm font-semibold st-text-primary truncate"
             >
-              Surat Tugas Serupa Sudah Tercatat
+              {matchedBy === 'core_content'
+                ? 'Data Serupa Sudah Ada di Spreadsheet'
+                : 'Surat Tugas Serupa Sudah Tercatat'}
             </h2>
           </div>
           <button
@@ -353,11 +359,25 @@ export const DuplicateSuratWarningModal: React.FC<
 
         <div className="px-4 sm:px-5 py-4 text-xs st-text-secondary space-y-3 leading-relaxed">
           <p className="st-text-primary">
-            Ditemukan surat tugas yang sama persis di Worksheet (diinput pada{' '}
-            <span className="font-semibold">{waktuText}</span>). Apa yang ingin Anda lakukan?
+            {matchedBy === 'core_content' ? (
+              <>
+                Ditemukan baris di Spreadsheet dengan{' '}
+                <span className="font-semibold">
+                  Nomor Dasar + Nama Kegiatan + Tanggal
+                </span>{' '}
+                yang sama tetapi memiliki ID Surat berbeda (kemungkinan revisi
+                seperti penambahan pegawai). Pilih tindakan:
+              </>
+            ) : (
+              <>
+                Ditemukan surat tugas yang sama di buku kendali Spreadsheet
+                (diinput pada <span className="font-semibold">{waktuText}</span>
+                ). Apa yang ingin Anda lakukan?
+              </>
+            )}
           </p>
 
-          <div className="p-3 st-surface-muted border st-border rounded-lg space-y-1 text-[11px]">
+          <div className="p-3 st-surface-muted border st-border rounded-lg space-y-1.5 text-[11px]">
             <div>
               <span className="st-text-muted">Sumber Kecocokan: </span>
               <span className="font-semibold st-text-primary">
@@ -366,20 +386,38 @@ export const DuplicateSuratWarningModal: React.FC<
                   : `Riwayat Tercatat Tahun ${targetYear}`}
               </span>
             </div>
+            {existingIdSurat && (
+              <div>
+                <span className="st-text-muted">ID Surat Lama: </span>
+                <span className="font-mono-tabular font-semibold st-text-primary">
+                  {existingIdSurat}
+                </span>
+              </div>
+            )}
             <div>
               <span className="st-text-muted">Kriteria Cocok: </span>
               <span className="font-medium st-text-primary">
                 {matchedBy === 'both'
                   ? 'ID Surat & Isi Surat (Dasar, Kegiatan, Pegawai, Tanggal)'
                   : matchedBy === 'id'
-                    ? 'ID Surat yang sama'
-                    : 'Isi Surat Identik (Dasar, Kegiatan, Pegawai & Tanggal)'}
+                    ? 'ID Surat yang sama (Revisi Surat Tugas)'
+                    : matchedBy === 'core_content'
+                      ? 'Nomor Dasar + Nama Kegiatan + Tanggal sama (ID Surat berbeda)'
+                      : 'Isi Surat Identik (Dasar, Kegiatan, Pegawai & Tanggal)'}
               </span>
             </div>
             {namaKegiatan.trim() && (
               <div>
                 <span className="st-text-muted">Kegiatan: </span>
                 <span className="font-medium st-text-primary">{namaKegiatan}</span>
+              </div>
+            )}
+            {existingPegawai && existingPegawai.trim() && (
+              <div className="pt-1 border-t st-border">
+                <span className="st-text-muted block">Pegawai Baris Lama: </span>
+                <span className="font-medium st-text-primary whitespace-pre-line line-clamp-3">
+                  {existingPegawai}
+                </span>
               </div>
             )}
           </div>
@@ -395,32 +433,18 @@ export const DuplicateSuratWarningModal: React.FC<
           <button
             type="button"
             disabled={isBusy}
-            onClick={onDownloadOnly}
+            onClick={onOverwriteOld}
             className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#0B5D3B] rounded-lg hover:bg-[#09492E] disabled:opacity-60"
           >
-            {busyAction === 'download_only' ? (
+            {busyAction === 'overwrite' ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
             ) : (
-              <Download className="w-3.5 h-3.5" />
+              <RefreshCw className="w-3.5 h-3.5" />
             )}
-            <span>Unduh File {extLabel} Saja (Tanpa Mencatat Ulang)</span>
+            <span>Perbarui / Timpa Baris Lama di Spreadsheet &amp; Unduh</span>
           </button>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={onOverwriteOld}
-              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-[#0B5D3B] dark:text-emerald-300 st-surface border st-border rounded-lg hover:opacity-90 disabled:opacity-60"
-            >
-              {busyAction === 'overwrite' ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <RefreshCw className="w-3.5 h-3.5" />
-              )}
-              <span>Perbarui Data Lama &amp; Unduh</span>
-            </button>
-
             <button
               type="button"
               disabled={isBusy}
@@ -432,7 +456,21 @@ export const DuplicateSuratWarningModal: React.FC<
               ) : (
                 <FileSpreadsheet className="w-3.5 h-3.5" />
               )}
-              <span>Simpan Baru &amp; Unduh</span>
+              <span>Simpan sebagai Baris Baru</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={onDownloadOnly}
+              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-[#0B5D3B] dark:text-emerald-300 st-surface border st-border rounded-lg hover:opacity-90 disabled:opacity-60"
+            >
+              {busyAction === 'download_only' ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Download className="w-3.5 h-3.5" />
+              )}
+              <span>Unduh {extLabel} Saja</span>
             </button>
           </div>
 

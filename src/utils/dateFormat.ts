@@ -250,6 +250,15 @@ export function formatTanggalIndo(isoDate: string): string {
   return `${day} ${month} ${year}`;
 }
 
+export function formatTanggalSpdIndo(isoDate: string): string {
+  const date = parseLocalDate(isoDate) || parseFlexibleDate(isoDate);
+  if (!date) return isoDate || '-';
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = BULAN_INDONESIA[date.getMonth()];
+  const year = date.getFullYear();
+  return `${day} ${month} ${year}`;
+}
+
 export function getNamaHariIndo(isoDate: string): string {
   const date = parseLocalDate(isoDate) || parseFlexibleDate(isoDate);
   if (!date) return '-';

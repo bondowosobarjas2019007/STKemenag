@@ -38,6 +38,7 @@ import {
 import { KriteriaKeberangkatan, SuratTugasData } from '../types/surat';
 import { generateOwnerAppsScriptCode } from '../utils/appsScriptTemplate';
 import { formatTanggalIndo } from '../utils/dateFormat';
+import { harvestPersonelFromTrackedRows } from '../utils/personelHistory';
 import { GoogleSignInButton } from './GoogleSignInButton';
 
 interface TrackingSheetsManagerProps {
@@ -73,6 +74,7 @@ interface TrackingSheetsManagerProps {
   onDeleteTrackedRow?: (row: TrackedSuratRow) => Promise<void>;
   localNotDuplicateKeys?: string[];
   onMarkNotDuplicate?: (row: TrackedSuratRow) => Promise<void>;
+  harvestedPersonelCount?: number;
 }
 
 const KRITERIA_LABELS: Record<KriteriaKeberangkatan, string> = {
@@ -116,6 +118,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
   onDeleteTrackedRow,
   localNotDuplicateKeys = [],
   onMarkNotDuplicate,
+  harvestedPersonelCount,
 }) => {
   const { isMobileLayout } = useViewport();
   const [query, setQuery] = useState('');
@@ -183,6 +186,12 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
   useEffect(() => {
     setVisibleRowCount(TABLE_PAGE_SIZE);
   }, [query, selectedYear, includeUnsyncedMigrasi, showOnlyPotentialDuplicates]);
+
+  useEffect(() => {
+    if (rows.length > 0) {
+      harvestPersonelFromTrackedRows(rows);
+    }
+  }, [rows]);
 
   const unsyncedMigrasiRows = useMemo<
     Array<TrackedSuratRow & { isLocalMigrasiOnly?: boolean }>
@@ -928,6 +937,9 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                     {selectedYear === '2026' && unsyncedMigrasiRows.length > 0
                       ? ` · ${unsyncedMigrasiRows.length} migrasi lokal belum disinkron`
                       : ''}
+                    {typeof harvestedPersonelCount === 'number' && harvestedPersonelCount > 0
+                      ? ` · Memori Personel: ${harvestedPersonelCount.toLocaleString('id-ID')} nama`
+                      : ''}
                   </span>
                 </div>
               </div>
@@ -1083,6 +1095,11 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                                         onLoadTrackedDraft(row.rawDraft!, !isAdminMode)
                                       }
                                       className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 night:bg-emerald-900/15 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 rounded-md transition-colors whitespace-nowrap shrink-0"
+                                      title={
+                                        isAdminMode
+                                          ? 'Buka baris ini di Editor untuk revisi (ID Surat dipertahankan)'
+                                          : 'Salin ke Editor untuk revisi atau cetak ulang (ID Surat asli dipertahankan)'
+                                      }
                                     >
                                       <FolderOpen className="w-3.5 h-3.5" />
                                       {isAdminMode ? 'Buka di Editor' : 'Salin ke Editor'}

@@ -2,6 +2,7 @@ import {
   ArsipSurat,
   KriteriaKeberangkatan,
   normalizeNip,
+  Pegawai,
   ScheduleConflict,
   SpdFormData,
   SuratTugasData,
@@ -13,6 +14,7 @@ import {
   parseFlexibleDate,
   toIsoDateString,
 } from '../utils/dateFormat';
+import { harvestPersonelFromTrackedRows } from '../utils/personelHistory';
 import { ADMIN_EMAIL, isAdminEmail } from './googleAuth';
 
 export const OWNER_GOOGLE_EMAIL = ADMIN_EMAIL;
@@ -69,6 +71,7 @@ export interface TrackedSuratRow {
   penandatangan: string;
   bukanDataGanda?: boolean;
   rawDraft?: SuratTugasData;
+  extractedPegawai?: Pegawai[];
 }
 
 export interface SpreadsheetSummary {
@@ -199,8 +202,42 @@ export function getTrackedRowFingerprint(row: TrackedSuratRow): string {
 
 export interface DuplicateSuratMatch {
   row: TrackedSuratRow;
-  matchedBy: 'id' | 'fingerprint' | 'both';
+  matchedBy: 'id' | 'fingerprint' | 'both' | 'core_content';
   source?: 'sheets' | 'local_tercatat';
+}
+
+function isSameCoreNomorDasarKegiatanTanggal(
+  surat: SuratTugasData,
+  row: {
+    dasarNomor?: string;
+    namaKegiatan?: string;
+    tanggalMulai?: string;
+    tanggalSelesai?: string;
+    rawDraft?: SuratTugasData;
+  }
+): boolean {
+  const dasarA = normDupDasarNomor(surat.dasarNomor);
+  const dasarB = normDupDasarNomor(row.dasarNomor || row.rawDraft?.dasarNomor);
+  if (dasarA.length < 2 || dasarB.length < 2 || dasarA !== dasarB) {
+    return false;
+  }
+
+  const kegA = normDupText(surat.namaKegiatan);
+  const kegB = normDupText(row.namaKegiatan || row.rawDraft?.namaKegiatan);
+  if (!kegA || !kegB || kegA !== kegB) {
+    return false;
+  }
+
+  const mulaiA = normDupDate(surat.tanggalMulai);
+  const mulaiB = normDupDate(row.tanggalMulai || row.rawDraft?.tanggalMulai);
+  if (!mulaiA || !mulaiB || mulaiA !== mulaiB) {
+    return false;
+  }
+
+  const selesaiA = normDupDate(surat.tanggalSelesai) || mulaiA;
+  const selesaiB =
+    normDupDate(row.tanggalSelesai || row.rawDraft?.tanggalSelesai) || mulaiB;
+  return selesaiA === selesaiB;
 }
 
 export function findDuplicateTrackedRow(
@@ -210,13 +247,27 @@ export function findDuplicateTrackedRow(
   const targetId = (surat.id || '').trim();
   const targetFp = generateSuratFingerprint(surat);
 
+  // 1. Prioritaskan kecocokan ID Surat yang sama persis
   for (const row of rows) {
     const idMatch = Boolean(targetId && row.idSurat.trim() === targetId);
-    const fpMatch = getTrackedRowFingerprint(row) === targetFp;
-    if (idMatch || fpMatch) {
+    if (idMatch) {
+      const fpMatch = getTrackedRowFingerprint(row) === targetFp;
       return {
         row,
-        matchedBy: idMatch && fpMatch ? 'both' : idMatch ? 'id' : 'fingerprint',
+        matchedBy: fpMatch ? 'both' : 'id',
+        source: 'sheets',
+      };
+    }
+  }
+
+  // 2. Periksa kecocokan isi identik atau Nomor Dasar + Nama Kegiatan + Tanggal yang sama (ID berbeda)
+  for (const row of rows) {
+    const fpMatch = getTrackedRowFingerprint(row) === targetFp;
+    const coreMatch = isSameCoreNomorDasarKegiatanTanggal(surat, row);
+    if (fpMatch || coreMatch) {
+      return {
+        row,
+        matchedBy: fpMatch ? 'fingerprint' : 'core_content',
         source: 'sheets',
       };
     }
@@ -275,10 +326,18 @@ export function findDuplicateSuratAcrossSources(
     if (item.status !== 'Tercatat') continue;
     const idMatch = Boolean(targetId && (item.data.id || '').trim() === targetId);
     const fpMatch = generateSuratFingerprint(item.data) === targetFp;
-    if (idMatch || fpMatch) {
+    const coreMatch = isSameCoreNomorDasarKegiatanTanggal(surat, item.data);
+    if (idMatch || fpMatch || coreMatch) {
       return {
         row: toLocalTrackedRow(item.data),
-        matchedBy: idMatch && fpMatch ? 'both' : idMatch ? 'id' : 'fingerprint',
+        matchedBy:
+          idMatch && fpMatch
+            ? 'both'
+            : idMatch
+            ? 'id'
+            : fpMatch
+            ? 'fingerprint'
+            : 'core_content',
         source: 'local_tercatat',
       };
     }
@@ -287,10 +346,18 @@ export function findDuplicateSuratAcrossSources(
   for (const seed of extraMigrasiItems) {
     const idMatch = Boolean(targetId && (seed.id || '').trim() === targetId);
     const fpMatch = generateSuratFingerprint(seed) === targetFp;
-    if (idMatch || fpMatch) {
+    const coreMatch = isSameCoreNomorDasarKegiatanTanggal(surat, seed);
+    if (idMatch || fpMatch || coreMatch) {
       return {
         row: toLocalTrackedRow(seed),
-        matchedBy: idMatch && fpMatch ? 'both' : idMatch ? 'id' : 'fingerprint',
+        matchedBy:
+          idMatch && fpMatch
+            ? 'both'
+            : idMatch
+            ? 'id'
+            : fpMatch
+            ? 'fingerprint'
+            : 'core_content',
         source: 'local_tercatat',
       };
     }
@@ -667,6 +734,94 @@ export async function ensureYearSheet(
   return { createdNew: true, summary: updatedSummary };
 }
 
+function parseTrackedSheetRow(
+  row: string[],
+  rowNumber: number
+): TrackedSuratRow {
+  let rawDraft: SuratTugasData | undefined;
+  let extractedPegawai: Pegawai[] | undefined;
+  let bukanDataGanda = false;
+
+  if (row[16]) {
+    try {
+      const parsed = JSON.parse(row[16]) as Partial<SuratTugasData> & {
+        pegawai?: Array<Partial<Pegawai>>;
+        namaTampilan?: string;
+        nipTampilan?: string;
+      };
+      bukanDataGanda = Boolean(parsed?.bukanDataGanda);
+      if (parsed && Array.isArray(parsed.pegawaiList)) {
+        rawDraft = parsed as SuratTugasData;
+      } else if (parsed && Array.isArray(parsed.pegawai) && parsed.pegawai.length > 0) {
+        extractedPegawai = parsed.pegawai
+          .filter((p) => (p?.nama || '').trim())
+          .map((p, idx) => ({
+            id: p.id || `sheets-q-${rowNumber}-${idx}`,
+            nama: (p.nama || '').trim(),
+            nip: (p.nip || '').trim() || '-',
+            pangkatGolongan: (p.pangkatGolongan || '').trim() || '-',
+            jabatan: (p.jabatan || '').trim(),
+            unitKerja: p.unitKerja,
+            kategori: p.kategori,
+            sumber: 'sheets' as const,
+          }));
+      } else if (
+        parsed?.namaTampilan &&
+        parsed.namaTampilan.trim() &&
+        parsed.namaTampilan.trim() !== '-' &&
+        parsed.namaTampilan.trim().toLowerCase() !== 'terlampir'
+      ) {
+        const nipTamp =
+          parsed.nipTampilan &&
+          parsed.nipTampilan.trim().toLowerCase() !== 'terlampir'
+            ? parsed.nipTampilan.trim()
+            : '-';
+        extractedPegawai = [
+          {
+            id: `sheets-qt-${rowNumber}`,
+            nama: parsed.namaTampilan.trim(),
+            nip: nipTamp,
+            pangkatGolongan: '-',
+            jabatan: '',
+            sumber: 'sheets',
+          },
+        ];
+      }
+    } catch {
+      rawDraft = undefined;
+    }
+  }
+
+  // Kolom O (index 14) adalah Daftar Pegawai; fallback ke Kolom K (index 10) jika tab lama memakai kolom K sebagai Daftar Pegawai
+  const colO = row[14] || '';
+  const colK = row[10] || '';
+  const daftarPegawaiRingkas =
+    colO ||
+    (/\d{18}/.test(colK) || /^\s*1\.\s+/.test(colK) ? colK : '');
+
+  return {
+    rowNumber,
+    idSurat: row[1] || '',
+    waktuInput: row[2] || '',
+    nomorSurat: row[3] || '',
+    tanggalSurat: row[4] || '',
+    kriteria: row[5] || '',
+    dasarAsal: row[6] || '',
+    dasarNomor: row[7] || '',
+    dasarTanggal: row[8] || '',
+    namaKegiatan: row[9] || '',
+    lokasiTujuan: row[10] || '',
+    tanggalMulai: row[11] || '',
+    tanggalSelesai: row[12] || '',
+    jumlahPegawai: Number(row[13]) || 0,
+    daftarPegawaiRingkas,
+    penandatangan: row[15] || '',
+    bukanDataGanda,
+    rawDraft,
+    extractedPegawai,
+  };
+}
+
 export async function fetchRowsForSheet(
   spreadsheetId: string,
   sheetTitle: string,
@@ -681,44 +836,18 @@ export async function fetchRowsForSheet(
   );
 
   const values: string[][] = Array.isArray(data.values) ? data.values : [];
-  return values
-    .map((row, idx) => {
-      let rawDraft: SuratTugasData | undefined;
-      let bukanDataGanda = false;
-      if (row[16]) {
-        try {
-          const parsed = JSON.parse(row[16]) as Partial<SuratTugasData>;
-          bukanDataGanda = Boolean(parsed?.bukanDataGanda);
-          if (parsed && Array.isArray(parsed.pegawaiList)) {
-            rawDraft = parsed as SuratTugasData;
-          }
-        } catch {
-          rawDraft = undefined;
-        }
-      }
-      return {
-        rowNumber: idx + 2,
-        idSurat: row[1] || '',
-        waktuInput: row[2] || '',
-        nomorSurat: row[3] || '',
-        tanggalSurat: row[4] || '',
-        kriteria: row[5] || '',
-        dasarAsal: row[6] || '',
-        dasarNomor: row[7] || '',
-        dasarTanggal: row[8] || '',
-        namaKegiatan: row[9] || '',
-        lokasiTujuan: row[10] || '',
-        tanggalMulai: row[11] || '',
-        tanggalSelesai: row[12] || '',
-        jumlahPegawai: Number(row[13]) || 0,
-        daftarPegawaiRingkas: row[14] || '',
-        penandatangan: row[15] || '',
-        bukanDataGanda,
-        rawDraft,
-      };
-    })
+  const mappedRows = values
+    .map((row, idx) => parseTrackedSheetRow(row, idx + 2))
     .filter((r) => r.idSurat || r.namaKegiatan || r.daftarPegawaiRingkas)
     .reverse();
+
+  try {
+    harvestPersonelFromTrackedRows(mappedRows);
+  } catch {
+    // ignore storage errors
+  }
+
+  return mappedRows;
 }
 
 function buildRowValues(
@@ -1434,44 +1563,15 @@ export async function fetchBridgeYearRows(
     : [];
 
   const rows: TrackedSuratRow[] = rawRows
-    .map((entry) => {
-      const row = entry.values || [];
-      let rawDraft: SuratTugasData | undefined;
-      let bukanDataGanda = false;
-      if (row[16]) {
-        try {
-          const parsed = JSON.parse(row[16]) as Partial<SuratTugasData>;
-          bukanDataGanda = Boolean(parsed?.bukanDataGanda);
-          if (parsed && Array.isArray(parsed.pegawaiList)) {
-            rawDraft = parsed as SuratTugasData;
-          }
-        } catch {
-          rawDraft = undefined;
-        }
-      }
-      return {
-        rowNumber: entry.rowNumber,
-        idSurat: row[1] || '',
-        waktuInput: row[2] || '',
-        nomorSurat: row[3] || '',
-        tanggalSurat: row[4] || '',
-        kriteria: row[5] || '',
-        dasarAsal: row[6] || '',
-        dasarNomor: row[7] || '',
-        dasarTanggal: row[8] || '',
-        namaKegiatan: row[9] || '',
-        lokasiTujuan: row[10] || '',
-        tanggalMulai: row[11] || '',
-        tanggalSelesai: row[12] || '',
-        jumlahPegawai: Number(row[13]) || 0,
-        daftarPegawaiRingkas: row[14] || '',
-        penandatangan: row[15] || '',
-        bukanDataGanda,
-        rawDraft,
-      };
-    })
+    .map((entry) => parseTrackedSheetRow(entry.values || [], entry.rowNumber))
     .filter((r) => r.idSurat || r.namaKegiatan || r.daftarPegawaiRingkas)
     .reverse();
+
+  try {
+    harvestPersonelFromTrackedRows(rows);
+  } catch {
+    // ignore storage errors
+  }
 
   return {
     summary: {

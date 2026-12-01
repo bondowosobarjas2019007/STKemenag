@@ -9,12 +9,21 @@ export interface KopVarian {
   email: string;
 }
 
+export type PersonelKategori = 'ASN_KEMENAG' | 'NON_ASN_KEMENAG' | 'NON_KEMENAG';
+
+export type PersonelSumber = 'duk' | 'sheets' | 'migrasi' | 'manual';
+
 export interface Pegawai {
   id: string;
   nama: string;
   nip: string;
   pangkatGolongan: string;
   jabatan: string;
+  kategori?: PersonelKategori;
+  sumber?: PersonelSumber;
+  unitKerja?: string;
+  manualOverride?: boolean;
+  manualOverrideKategori?: boolean;
 }
 
 export interface SuratTugasData {
@@ -347,17 +356,39 @@ export interface SpdPpkPreset {
 export const SPD_PPK_PRESETS: SpdPpkPreset[] = [
   {
     id: 'triastono',
-    nama: 'Triastono Rokhman, S.E.',
-    nip: '197505122005011004',
+    nama: 'Triastono Rokhman',
+    nip: '',
     keterangan: 'Sekjen, Haji, Peny. Katolik',
   },
   {
     id: 'pitono',
-    nama: 'Pitono, S.Sos.',
-    nip: '196811201994031003',
+    nama: 'Pitono',
+    nip: '',
     keterangan: 'Pendis, Bimas Islam, Peny. Zawa, Kristen & Buddha',
   },
 ];
+
+export function formatPpkNameOnly(raw?: string | null): string {
+  let s = (raw || '').trim();
+  if (!s || s === '-') return '';
+  // Remove trailing NIP. ... if pasted
+  s = s.replace(/\s*\bNIP\.?\s*[:.]?\s*[\d\s-]+$/i, '').trim();
+  // Remove trailing comma-separated degrees (e.g., ", S.E.", ", S.Sos.", ", M.Pd.I")
+  s = s.replace(/,\s*(?:S\.|M\.|H\.|Dr\.|Ph\.|A\.Md|Lc|MM|SE|SH|ST|MA|MPd|Ag|Pd|Kom|Sos|Psi|Hum|Kes|Ak|Stat).*$/i, '').trim();
+  // Remove leading honorifics/titles (Prof., Dr., Drs., Dra., Ir., H., Hj., KH., Ust.)
+  let changed = true;
+  while (changed) {
+    changed = false;
+    const next = s
+      .replace(/^(?:Prof\.|Drs\.|Dra\.|Dr\.|Ir\.|KH\.|H\.|Hj\.|Ust\.|Ustadz(?:ah)?)\s+/i, '')
+      .trim();
+    if (next !== s) {
+      s = next;
+      changed = true;
+    }
+  }
+  return s.replace(/,+\s*$/, '').trim();
+}
 
 export interface SpdFormData {
   formatMode: SpdFormatMode; // 'per_file' | 'gabung'
@@ -439,11 +470,11 @@ export function createInitialSpdData(surat: SuratTugasData): SpdFormData {
     nomorSpd: generateDefaultNomorSpd(surat.tanggalNaskah || tanggalBerangkat),
     ppkMode: defaultPpk.id,
     ppkNama: defaultPpk.nama,
-    ppkNip: defaultPpk.nip,
+    ppkNip: '',
     tingkatBiaya: 'Tingkat C',
     maksudPerjalanan: surat.namaKegiatan || '',
-    alatAngkutan: 'Kendaraan Umum / Darat',
-    tempatBerangkat: 'JEMBER',
+    alatAngkutan: 'Kendaraan Umum /Darat',
+    tempatBerangkat: 'Jember',
     kotaTujuan: extractKotaTujuan(surat.lokasiTujuan),
     tujuanLengkap: surat.lokasiTujuan.startsWith('di ')
       ? surat.lokasiTujuan
@@ -454,12 +485,12 @@ export function createInitialSpdData(surat: SuratTugasData): SpdFormData {
     tanggalKembali,
     lamaHari: diffDays,
     pembebananAnggaranInstansi: 'a. Kantor Kementerian Agama Kab. Jember',
-    pembebananAnggaranAkun: 'b. ',
-    keteranganLain: '-',
+    pembebananAnggaranAkun: '',
+    keteranganLain: '',
     tanggalSpd: surat.tanggalNaskah || today,
     tempatDikeluarkan: 'Jember',
     namaKepalaKantor: 'Dr. SANTOSO, S.Ag, M.Pd.',
-    nipKepalaKantor: '197008101998031002',
+    nipKepalaKantor: '',
     pegawaiList: surat.pegawaiList.map((p) => ({ ...p })),
   };
 }

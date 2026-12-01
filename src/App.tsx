@@ -15,6 +15,7 @@ import {
   Plus,
   RotateCcw,
   Save,
+  Search,
   ShieldCheck,
   Smartphone,
   Trash2,
@@ -24,10 +25,10 @@ import {
   X,
 } from 'lucide-react';
 import { ArsipManager } from './components/ArsipManager';
+import { ConfirmAsnCategoryModal } from './components/ConfirmAsnCategoryModal';
 import {
   ConfirmDownloadSheetsModal,
   DuplicateSuratWarningModal,
-  SheetsAuthPromptModal,
 } from './components/ConfirmSheetsActionModal';
 import { ConflictWarningModal } from './components/ConflictWarningModal';
 import {
@@ -41,6 +42,10 @@ import {
 import { GoogleSignInButton } from './components/GoogleSignInButton';
 import { PegawaiDirectoryModal } from './components/PegawaiDirectoryModal';
 import { DukImportMode, PegawaiManager } from './components/PegawaiManager';
+import {
+  PersonelCategoryMenu,
+  PersonelCategoryTrigger,
+} from './components/PersonelCategorySwitcher';
 import { SpdGeneratorModal } from './components/SpdGeneratorModal';
 import { SuratPreview } from './components/SuratPreview';
 import {
@@ -103,6 +108,7 @@ import {
   KriteriaKeberangkatan,
   PANGKAT_GOLONGAN_PRESETS,
   Pegawai,
+  PersonelKategori,
   SAMPLE_TEMPLATES,
   ScheduleConflict,
   SpdFormData,
@@ -116,6 +122,25 @@ import {
   mergeMigrasiSeedsWithLocalArsip,
   MIGRASI_STORAGE_FLAGS,
 } from './utils/migrasiSurat';
+import {
+  buildDukLookupIndex,
+  buildUnifiedPersonelDirectory,
+  classifyAndEnrichPersonel,
+  deletePersonelFromLocalHistory,
+  extractPersonelFromMigrasi2026,
+  harvestPersonelFromTrackedRows,
+  loadHiddenPersonelKeys,
+  loadManualPersonelHistory,
+  loadPersonelCategoryOverrides,
+  loadSheetsPersonelCache,
+  normalizeCleanNip,
+  normalizeFullPersonelName,
+  PERSONEL_KATEGORI_META,
+  PersonelFilterTab,
+  saveManualPersonelToHistory,
+  saveMultipleManualPersonelToHistory,
+  savePersonelCategoryOverride,
+} from './utils/personelHistory';
 
 type AppTab = 'editor' | 'pegawai' | 'sheets' | 'arsip';
 
@@ -127,20 +152,6 @@ const STORAGE_KEYS = {
   SHEETS_ID: 'situgas_kemenag_jember_sheets_id_v1',
   BRIDGE_URL: 'situgas_kemenag_jember_bridge_url_v1',
 };
-
-type AutoSyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
-
-function computeSuratSignature(data: SuratTugasData): string {
-  return JSON.stringify(data);
-}
-
-function isSuratReadyForAutoSync(data: SuratTugasData): boolean {
-  const hasDasar = Boolean(data.dasarAsal.trim() || data.dasarNomor.trim());
-  const hasPegawai = data.pegawaiList.some(
-    (p) => Boolean(p.nama.trim()) || Boolean(p.nip.trim())
-  );
-  return hasDasar && hasPegawai;
-}
 
 function isSuratReadyForTracking(data: SuratTugasData): boolean {
   const hasKegiatan = Boolean(
@@ -238,10 +249,36 @@ export default function App() {
     loadFromStorage<ArsipSurat[]>(STORAGE_KEYS.ARSIP, [])
   );
 
-  // Directory modal state
+  // Directory modal & unified personnel memory state
   const [dirModalOpen, setDirModalOpen] = useState(false);
   const [dirTargetIndex, setDirTargetIndex] = useState<number | null>(null);
   const [dirForceMulti, setDirForceMulti] = useState(false);
+  const [sheetsPersonelCache, setSheetsPersonelCache] = useState<Pegawai[]>(
+    loadSheetsPersonelCache
+  );
+  const [manualPersonelHistory, setManualPersonelHistory] = useState<Pegawai[]>(
+    loadManualPersonelHistory
+  );
+  const [personelOverrides, setPersonelOverrides] = useState<
+    Record<string, PersonelKategori>
+  >(loadPersonelCategoryOverrides);
+  const [hiddenPersonelKeys, setHiddenPersonelKeys] = useState<string[]>(
+    loadHiddenPersonelKeys
+  );
+  const [quickPersonelQuery, setQuickPersonelQuery] = useState('');
+  const [quickPersonelFilter, setQuickPersonelFilter] =
+    useState<PersonelFilterTab>('ALL');
+  const [quickSearchFocused, setQuickSearchFocused] = useState(false);
+  const [activeNamaSuggestIndex, setActiveNamaSuggestIndex] = useState<
+    number | null
+  >(null);
+  const [openQuickCategoryMenuId, setOpenQuickCategoryMenuId] = useState<
+    string | null
+  >(null);
+  const [pendingAsnConfirm, setPendingAsnConfirm] = useState<{
+    pegawai: Pegawai;
+    cardIndex?: number;
+  } | null>(null);
 
   // Google Sheets tracking state
   const [googleUser, setGoogleUser] = useState<User | null>(null);
@@ -274,7 +311,6 @@ export default function App() {
   const [notDuplicateKeys, setNotDuplicateKeys] = useState<string[]>(() =>
     loadLocalBukanDataGandaKeys()
   );
-  const [authPromptDraft, setAuthPromptDraft] = useState<SuratTugasData | null>(null);
   const [downloadConfirmModal, setDownloadConfirmModal] = useState<{
     format: ExportFormat;
     errorMessage: string | null;
@@ -292,33 +328,73 @@ export default function App() {
     'download_only' | 'overwrite' | 'save_new' | null
   >(null);
   const [duplicateError, setDuplicateError] = useState<string | null>(null);
-  const [autoSyncStatus, setAutoSyncStatus] = useState<AutoSyncStatus>('idle');
-  const [autoSyncError, setAutoSyncError] = useState<string | null>(null);
   const [spdModalSurat, setSpdModalSurat] = useState<SuratTugasData | null>(null);
   const [scheduleConflicts, setScheduleConflicts] = useState<ScheduleConflict[]>([]);
   const [pendingProceedAction, setPendingProceedAction] = useState<(() => void) | null>(null);
-  const [copiedSourceRef, setCopiedSourceRef] = useState<{
-    sourceId: string;
-    fingerprint: string;
-  } | null>(null);
   const latestSuratRef = useRef<SuratTugasData>(surat);
   latestSuratRef.current = surat;
-  const initialSigRef = useRef<string>(computeSuratSignature(surat));
-  const lastSyncedSigRef = useRef<string>('');
-  const lastAttemptedSigRef = useRef<string>('');
-  const sessionAutoSavedIdRef = useRef<string | null>(null);
-  const inFlightPromiseRef = useRef<Promise<boolean> | null>(null);
-  const queuedAutoSyncRef = useRef<{
-    surat: SuratTugasData;
-    silent: boolean;
-    markTercatat: boolean;
-  } | null>(null);
-  const debounceSyncTimerRef = useRef<number | null>(null);
   const [migrasiSyncProgress, setMigrasiSyncProgress] =
     useState<MigrasiBatchSyncProgress | null>(null);
   const [isSyncingMigrasi, setIsSyncingMigrasi] = useState<boolean>(false);
 
   const migrasiSt2026Items = useMemo(() => getMigrasiSuratDataset('ST_2026'), []);
+  const migrasiPersonelItems = useMemo(
+    () => extractPersonelFromMigrasi2026(),
+    []
+  );
+  const dukIndex = useMemo(() => buildDukLookupIndex(directory), [directory]);
+  const unifiedPersonelList = useMemo(
+    () =>
+      buildUnifiedPersonelDirectory({
+        dukDirectory: directory,
+        sheetsCache: sheetsPersonelCache,
+        migrasiPegawai: migrasiPersonelItems,
+        manualHistory: manualPersonelHistory,
+        categoryOverrides: personelOverrides,
+        hiddenKeys: hiddenPersonelKeys,
+      }),
+    [
+      directory,
+      sheetsPersonelCache,
+      migrasiPersonelItems,
+      manualPersonelHistory,
+      personelOverrides,
+      hiddenPersonelKeys,
+    ]
+  );
+
+  const personelCategoryCounts = useMemo(() => {
+    const counts: Record<PersonelFilterTab, number> = {
+      ALL: unifiedPersonelList.length,
+      ASN_KEMENAG: 0,
+      NON_ASN_KEMENAG: 0,
+      NON_KEMENAG: 0,
+    };
+    for (const p of unifiedPersonelList) {
+      const kat: PersonelKategori = p.kategori || 'ASN_KEMENAG';
+      counts[kat] = (counts[kat] || 0) + 1;
+    }
+    return counts;
+  }, [unifiedPersonelList]);
+
+  const quickPersonelSuggestions = useMemo(() => {
+    const q = quickPersonelQuery.trim().toLowerCase();
+    if (!q && quickPersonelFilter === 'ALL') return [];
+    const matches = unifiedPersonelList.filter((p) => {
+      const kat: PersonelKategori = p.kategori || 'ASN_KEMENAG';
+      if (quickPersonelFilter !== 'ALL' && kat !== quickPersonelFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        p.nama.toLowerCase().includes(q) ||
+        p.nip.toLowerCase().includes(q) ||
+        p.jabatan.toLowerCase().includes(q) ||
+        (p.unitKerja || '').toLowerCase().includes(q)
+      );
+    });
+    return matches.slice(0, 12);
+  }, [quickPersonelFilter, quickPersonelQuery, unifiedPersonelList]);
 
   const {
     viewportMode,
@@ -354,20 +430,18 @@ export default function App() {
     setMobileMenuOpen(false);
   }, [activeTab, isMobileLayout]);
 
+  const isMountedDraftSaveRef = useRef(false);
   useEffect(() => {
-    if (!copiedSourceRef) return;
-    if (surat.id !== copiedSourceRef.sourceId) {
-      setCopiedSourceRef(null);
+    if (!isMountedDraftSaveRef.current) {
+      isMountedDraftSaveRef.current = true;
       return;
     }
-    if (generateSuratFingerprint(surat) !== copiedSourceRef.fingerprint) {
-      const nextId = `draft-${Date.now()}`;
-      setCopiedSourceRef(null);
-      setSurat((prev) =>
-        prev.id === copiedSourceRef.sourceId ? { ...prev, id: nextId } : prev
-      );
+    try {
+      localStorage.setItem(STORAGE_KEYS.DRAFT, JSON.stringify(surat));
+    } catch {
+      // ignore storage quota errors
     }
-  }, [surat, copiedSourceRef]);
+  }, [surat]);
 
   useEffect(() => {
     if (!roleMenuOpen && !mobileMenuOpen) return;
@@ -406,6 +480,12 @@ export default function App() {
       // ignore storage quota errors
     }
   }, [directory]);
+
+  useEffect(() => {
+    if (sheetRows.length === 0) return;
+    const updatedCache = harvestPersonelFromTrackedRows(sheetRows);
+    setSheetsPersonelCache(updatedCache);
+  }, [sheetRows]);
 
   useEffect(() => {
     try {
@@ -577,291 +657,6 @@ export default function App() {
     []
   );
 
-  const performBackgroundUpsert = useCallback(
-    async (
-      targetSurat: SuratTugasData,
-      options?: {
-        silent?: boolean;
-        markTercatat?: boolean;
-        tokenOverride?: string;
-        ownerEmailOverride?: string | null;
-      }
-    ): Promise<boolean> => {
-      const silent = options?.silent ?? true;
-      const markTercatat = options?.markTercatat ?? false;
-
-      if (inFlightPromiseRef.current) {
-        if (silent) {
-          const prevQueued = queuedAutoSyncRef.current;
-          queuedAutoSyncRef.current = {
-            surat: targetSurat,
-            silent: prevQueued ? prevQueued.silent && silent : silent,
-            markTercatat: prevQueued
-              ? prevQueued.markTercatat || markTercatat
-              : markTercatat,
-          };
-          return false;
-        }
-        while (inFlightPromiseRef.current) {
-          try {
-            await inFlightPromiseRef.current;
-          } catch {
-            // proceed after previous request settles
-          }
-        }
-      }
-
-      const payloadSurat: SuratTugasData = {
-        ...targetSurat,
-        statusSurat: markTercatat
-          ? 'Tercatat / Final'
-          : targetSurat.statusSurat || 'Draft',
-        pegawaiList: targetSurat.pegawaiList.map((p) => ({ ...p })),
-      };
-      const payloadSig = computeSuratSignature(payloadSurat);
-      const targetYear = getTargetYearForSurat(payloadSurat);
-      const token = options?.tokenOverride || getAccessToken();
-      const effectiveEmail = options?.ownerEmailOverride ?? googleUser?.email;
-      const canUseOwnerDirect = Boolean(token) && isOwnerAccount(effectiveEmail);
-
-      if (!canUseOwnerDirect && !bridgeConnected) {
-        if (silent) {
-          setAutoSyncStatus('idle');
-          return false;
-        }
-        lastAttemptedSigRef.current = payloadSig;
-        setAutoSyncStatus('error');
-        setAutoSyncError(
-          'Jembatan Apps Script belum aktif dan akun Admin Google belum terhubung.'
-        );
-        return false;
-      }
-
-      lastAttemptedSigRef.current = payloadSig;
-      setAutoSyncStatus('syncing');
-      setAutoSyncError(null);
-
-      const executeRun = (async (): Promise<boolean> => {
-        try {
-          let syncedViaOwner = false;
-
-          if (canUseOwnerDirect && token) {
-            try {
-              const summary = await ensureConnectedSpreadsheet(token, targetYear);
-              const { summary: ensuredSummary } = await ensureYearSheet(
-                summary.spreadsheetId,
-                targetYear,
-                token
-              );
-              setSpreadsheet(ensuredSummary);
-
-              const { existingRowNumber, nextRowNumberDisplay } =
-                await checkExistingRecordRow(
-                  ensuredSummary.spreadsheetId,
-                  targetYear,
-                  payloadSurat.id,
-                  token
-                );
-
-              if (existingRowNumber !== null) {
-                await updateExistingSuratRow(
-                  ensuredSummary.spreadsheetId,
-                  targetYear,
-                  existingRowNumber,
-                  payloadSurat,
-                  token
-                );
-              } else {
-                await appendSuratToYearSheet(
-                  ensuredSummary.spreadsheetId,
-                  targetYear,
-                  nextRowNumberDisplay,
-                  payloadSurat,
-                  token
-                );
-              }
-
-              syncedViaOwner = true;
-              if (targetYear === selectedYear) {
-                void fetchRowsForSheet(
-                  ensuredSummary.spreadsheetId,
-                  targetYear,
-                  token
-                )
-                  .then((refreshed) => {
-                    setSheetRows(refreshed);
-                  })
-                  .catch(() => {
-                    // non-blocking refresh
-                  });
-              }
-            } catch (ownerErr) {
-              if (ownerErr instanceof SheetsAuthError) {
-                clearAccessToken();
-                setNeedsAuth(true);
-                if (!bridgeConnected) throw ownerErr;
-              } else if (!bridgeConnected) {
-                throw ownerErr;
-              }
-            }
-          }
-
-          if (!syncedViaOwner) {
-            if (!bridgeConnected) {
-              throw new Error('Koneksi Google Sheets belum tersedia.');
-            }
-            const bridgeRes = await upsertSuratViaBridge(
-              targetYear,
-              payloadSurat,
-              true,
-              customBridgeHeader
-            );
-            if (!bridgeRes.ok && bridgeRes.error) {
-              throw new Error(bridgeRes.error);
-            }
-            if (targetYear === selectedYear) {
-              void fetchBridgeYearRows(targetYear, customBridgeHeader)
-                .then((res) => {
-                  setSpreadsheet(res.summary);
-                  setSheetRows(res.rows);
-                })
-                .catch(() => {
-                  // non-blocking refresh
-                });
-            }
-          }
-
-          lastSyncedSigRef.current = payloadSig;
-          if (silent && !markTercatat) {
-            sessionAutoSavedIdRef.current = payloadSurat.id;
-          }
-          setSheetsError(null);
-
-          const currentLatestSig = computeSuratSignature(latestSuratRef.current);
-          if (currentLatestSig === payloadSig) {
-            setAutoSyncStatus('synced');
-          } else {
-            setAutoSyncStatus('idle');
-          }
-          setAutoSyncError(null);
-          return true;
-        } catch (err) {
-          const msg =
-            err instanceof Error
-              ? err.message
-              : 'Gagal menyinkronkan otomatis ke Google Sheets.';
-          setAutoSyncStatus('error');
-          setAutoSyncError(msg);
-          if (!silent) {
-            setSheetsError(msg);
-          }
-          return false;
-        } finally {
-          inFlightPromiseRef.current = null;
-          const queued = queuedAutoSyncRef.current;
-          if (queued) {
-            queuedAutoSyncRef.current = null;
-            void performBackgroundUpsert(queued.surat, {
-              silent: queued.silent,
-              markTercatat: queued.markTercatat,
-            });
-          }
-        }
-      })();
-
-      inFlightPromiseRef.current = executeRun;
-      return executeRun;
-    },
-    [
-      bridgeConnected,
-      customBridgeHeader,
-      ensureConnectedSpreadsheet,
-      googleUser?.email,
-      selectedYear,
-    ]
-  );
-
-  const handleRetryAutoSync = useCallback(() => {
-    const current = latestSuratRef.current;
-    const token = getAccessToken();
-    const canUseOwnerDirect = Boolean(token) && isOwnerAccount(googleUser?.email);
-    if (!bridgeConnected && !canUseOwnerDirect) {
-      setAuthPromptDraft(current);
-      return;
-    }
-    if (!isSuratReadyForAutoSync(current)) {
-      showToast(
-        'Lengkapi minimal Dasar Surat dan 1 Pegawai untuk menyinkronkan ke Google Sheets'
-      );
-      return;
-    }
-    void performBackgroundUpsert(current, {
-      silent: false,
-      markTercatat: current.statusSurat === 'Tercatat / Final',
-    }).then((ok) => {
-      if (ok) {
-        showToast('Surat berhasil disinkronkan ulang ke Google Sheets');
-      }
-    });
-  }, [bridgeConnected, googleUser?.email, performBackgroundUpsert, showToast]);
-
-  // Trigger 2: Silent 3-second debounced auto-save after form edits
-  useEffect(() => {
-    if (debounceSyncTimerRef.current !== null) {
-      window.clearTimeout(debounceSyncTimerRef.current);
-      debounceSyncTimerRef.current = null;
-    }
-
-    if (!isSuratReadyForAutoSync(surat)) {
-      if (autoSyncStatus === 'synced') {
-        setAutoSyncStatus('idle');
-      }
-      return;
-    }
-
-    const token = getAccessToken();
-    const canUseOwnerDirect = Boolean(token) && isOwnerAccount(googleUser?.email);
-    if (!bridgeConnected && !canUseOwnerDirect) {
-      return;
-    }
-
-    const sig = computeSuratSignature(surat);
-    if (
-      sig === initialSigRef.current ||
-      sig === lastSyncedSigRef.current ||
-      sig === lastAttemptedSigRef.current
-    ) {
-      return;
-    }
-
-    const snapshot: SuratTugasData = {
-      ...surat,
-      pegawaiList: surat.pegawaiList.map((p) => ({ ...p })),
-    };
-
-    debounceSyncTimerRef.current = window.setTimeout(() => {
-      debounceSyncTimerRef.current = null;
-      void performBackgroundUpsert(snapshot, {
-        silent: true,
-        markTercatat: snapshot.statusSurat === 'Tercatat / Final',
-      });
-    }, 3000);
-
-    return () => {
-      if (debounceSyncTimerRef.current !== null) {
-        window.clearTimeout(debounceSyncTimerRef.current);
-        debounceSyncTimerRef.current = null;
-      }
-    };
-  }, [
-    autoSyncStatus,
-    bridgeConnected,
-    googleUser?.email,
-    isAdminMode,
-    performBackgroundUpsert,
-    surat,
-  ]);
-
   // Keep Tracking Sheets table fresh via doGet when operator switches to Tracking Sheets tab
   useEffect(() => {
     if (activeTab !== 'sheets') return;
@@ -950,28 +745,17 @@ export default function App() {
         setRoleMenuOpen(false);
         showToast(`Selamat datang, Admin (${adminEmail}). Akses penuh aktif.`);
 
-        const draftToSync = authPromptDraft;
-        setAuthPromptDraft(null);
-        if (draftToSync) {
-          await performBackgroundUpsert(draftToSync, {
-            silent: false,
-            markTercatat: draftToSync.statusSurat === 'Tercatat / Final',
-            tokenOverride: res.accessToken,
-            ownerEmailOverride: res.user.email,
-          });
-        } else {
-          const currentYear = String(new Date().getFullYear());
-          const summary = await ensureConnectedSpreadsheet(
-            res.accessToken,
-            currentYear
-          );
-          const tabToLoad =
-            summary.sheets.find((s) => s.title === selectedYear)?.title ||
-            summary.sheets[0]?.title ||
-            currentYear;
-          setSelectedYear(tabToLoad);
-          await loadYearRows(summary.spreadsheetId, tabToLoad, res.accessToken);
-        }
+        const currentYear = String(new Date().getFullYear());
+        const summary = await ensureConnectedSpreadsheet(
+          res.accessToken,
+          currentYear
+        );
+        const tabToLoad =
+          summary.sheets.find((s) => s.title === selectedYear)?.title ||
+          summary.sheets[0]?.title ||
+          currentYear;
+        setSelectedYear(tabToLoad);
+        await loadYearRows(summary.spreadsheetId, tabToLoad, res.accessToken);
       }
     } catch (err) {
       const msg =
@@ -1386,14 +1170,7 @@ export default function App() {
   };
 
   const resetFormAfterDownload = useCallback(() => {
-    if (debounceSyncTimerRef.current !== null) {
-      window.clearTimeout(debounceSyncTimerRef.current);
-      debounceSyncTimerRef.current = null;
-    }
     clearActiveDraftStorage();
-    queuedAutoSyncRef.current = null;
-    sessionAutoSavedIdRef.current = null;
-    setCopiedSourceRef(null);
 
     const current = latestSuratRef.current;
     const baseBlank = createEmptyDraft('sendiri', { emptyPegawai: true });
@@ -1410,11 +1187,6 @@ export default function App() {
       modeSrikandi: current.modeSrikandi,
     };
 
-    initialSigRef.current = computeSuratSignature(freshDraft);
-    lastSyncedSigRef.current = '';
-    lastAttemptedSigRef.current = '';
-    setAutoSyncStatus('idle');
-    setAutoSyncError(null);
     setSurat(freshDraft);
     setPdfUploaderKey((prev) => prev + 1);
     if (isMobileLayout) {
@@ -1424,17 +1196,111 @@ export default function App() {
 
   const handleResetBlank = () => {
     resetFormAfterDownload();
-    showToast('Formulir dikosongkan');
+    showToast('Formulir dikosongkan untuk membuat Surat Tugas baru');
   };
 
   const updatePegawaiField = (
     index: number,
-    field: keyof Omit<Pegawai, 'id'>,
+    field: keyof Omit<Pegawai, 'id' | 'manualOverride' | 'manualOverrideKategori'>,
     value: string
   ) => {
     setSurat((prev) => {
       const next = [...prev.pegawaiList];
       next[index] = { ...next[index], [field]: value };
+      return { ...prev, pegawaiList: next };
+    });
+  };
+
+  const applyPersonelCategoryChange = useCallback(
+    (
+      peg: Pegawai,
+      nextKategori: PersonelKategori,
+      options?: { cardIndex?: number; toastText?: string }
+    ) => {
+      const updatedOverrides = savePersonelCategoryOverride(peg, nextKategori);
+      setPersonelOverrides({ ...updatedOverrides });
+      setManualPersonelHistory(loadManualPersonelHistory());
+      setSheetsPersonelCache(loadSheetsPersonelCache());
+      setHiddenPersonelKeys(loadHiddenPersonelKeys());
+
+      const targetNip = normalizeCleanNip(peg.nip);
+      const targetName = normalizeFullPersonelName(peg.nama);
+      const isOptional = nextKategori !== 'ASN_KEMENAG';
+
+      setSurat((prev) => ({
+        ...prev,
+        pegawaiList: prev.pegawaiList.map((item, idx) => {
+          const sameIndex =
+            options?.cardIndex !== undefined && idx === options.cardIndex;
+          const sameNip =
+            targetNip && normalizeCleanNip(item.nip) === targetNip;
+          const sameName =
+            targetName && normalizeFullPersonelName(item.nama) === targetName;
+          if (!sameIndex && !sameNip && !sameName) return item;
+          return {
+            ...item,
+            kategori: nextKategori,
+            manualOverride: true,
+            manualOverrideKategori: true,
+            nip: isOptional
+              ? item.nip.trim() || '-'
+              : item.nip.trim() === '-'
+                ? ''
+                : item.nip,
+            pangkatGolongan: isOptional
+              ? item.pangkatGolongan.trim() || '-'
+              : item.pangkatGolongan.trim() === '-'
+                ? ''
+                : item.pangkatGolongan,
+          };
+        }),
+      }));
+
+      showToast(
+        options?.toastText ||
+          `Status ${peg.nama} diubah ke ${PERSONEL_KATEGORI_META[nextKategori].label}`
+      );
+    },
+    [showToast]
+  );
+
+  const handleChangeCardKategori = (
+    index: number,
+    nextKat: PersonelKategori
+  ) => {
+    const current = surat.pegawaiList[index];
+    if (!current) return;
+
+    if (
+      nextKat === 'ASN_KEMENAG' &&
+      current.nama.trim().length > 0 &&
+      current.kategori !== 'ASN_KEMENAG'
+    ) {
+      setPendingAsnConfirm({ pegawai: current, cardIndex: index });
+      return;
+    }
+
+    setSurat((prev) => {
+      const next = [...prev.pegawaiList];
+      const target = next[index];
+      if (!target) return prev;
+      const isOptional = nextKat !== 'ASN_KEMENAG';
+      next[index] = {
+        ...target,
+        kategori: nextKat,
+        manualOverride: true,
+        manualOverrideKategori: true,
+        nip: isOptional
+          ? target.nip.trim() || '-'
+          : target.nip.trim() === '-'
+            ? ''
+            : target.nip,
+        pangkatGolongan: isOptional
+          ? target.pangkatGolongan.trim() || '-'
+          : target.pangkatGolongan.trim() === '-'
+            ? ''
+            : target.pangkatGolongan,
+      };
       return { ...prev, pegawaiList: next };
     });
   };
@@ -1446,6 +1312,37 @@ export default function App() {
     }));
   };
 
+  const handleAddManualPegawaiSlot = useCallback(
+    (prefill?: { nama?: string; kategori?: PersonelKategori }) => {
+      const kat = prefill?.kategori || 'NON_ASN_KEMENAG';
+      const isOptional = kat !== 'ASN_KEMENAG';
+      const newPeg: Pegawai = {
+        id: `peg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        nama: prefill?.nama || '',
+        nip: isOptional ? '-' : '',
+        pangkatGolongan: isOptional ? '-' : '',
+        jabatan: '',
+        kategori: kat,
+        sumber: 'manual',
+        manualOverride: true,
+        manualOverrideKategori: true,
+      };
+      setSurat((prev) => {
+        const next = [...prev.pegawaiList, newPeg];
+        let nextKriteria = prev.kriteria;
+        if (next.length === 1) nextKriteria = 'sendiri';
+        else if (next.length <= 3) nextKriteria = 'tiga_orang';
+        else nextKriteria = 'terlampir';
+        return {
+          ...prev,
+          kriteria: nextKriteria,
+          pegawaiList: next,
+        };
+      });
+    },
+    []
+  );
+
   const handleRemovePegawaiSlot = (index: number) => {
     setSurat((prev) => {
       const next = prev.pegawaiList.filter((_, i) => i !== index);
@@ -1453,33 +1350,82 @@ export default function App() {
     });
   };
 
+  const handleChangePersonelCategory = useCallback(
+    (peg: Pegawai, nextKategori: PersonelKategori) => {
+      if (nextKategori === 'ASN_KEMENAG') {
+        setPendingAsnConfirm({ pegawai: peg });
+        return;
+      }
+      applyPersonelCategoryChange(peg, nextKategori);
+    },
+    [applyPersonelCategoryChange]
+  );
+
+  const handleDeleteLocalPersonelHistory = useCallback(
+    (peg: Pegawai) => {
+      const res = deletePersonelFromLocalHistory(peg);
+      setManualPersonelHistory(res.manualHistory);
+      setSheetsPersonelCache(res.sheetsCache);
+      setHiddenPersonelKeys(res.hiddenKeys);
+      showToast(`${peg.nama} dihapus dari riwayat personel lokal`);
+    },
+    [showToast]
+  );
+
   const handleSavePegawaiToDirectory = (peg: Pegawai) => {
-    if (!peg.nama.trim() || !peg.nip.trim()) {
-      showToast('Isi Nama dan NIP terlebih dahulu untuk menyimpan ke direktori');
+    if (!peg.nama.trim()) {
+      showToast('Isi Nama Lengkap terlebih dahulu untuk menyimpan ke memori personel');
       return;
     }
-    const exists = directory.some((d) => d.nip.trim() === peg.nip.trim());
-    if (exists) {
-      setDirectory((prev) =>
-        prev.map((d) =>
-          d.nip.trim() === peg.nip.trim()
-            ? {
-                ...d,
-                nama: peg.nama,
-                pangkatGolongan: peg.pangkatGolongan,
-                jabatan: peg.jabatan,
-              }
-            : d
-        )
-      );
-      showToast(`Data ${peg.nama} diperbarui di direktori`);
-    } else {
-      setDirectory((prev) => [
-        { ...peg, id: `dir-${Date.now()}` },
-        ...prev,
-      ]);
-      showToast(`${peg.nama} disimpan ke direktori pegawai`);
+    const resolved = classifyAndEnrichPersonel(
+      peg,
+      dukIndex,
+      peg.manualOverrideKategori ? peg.kategori : undefined
+    );
+    const kat: PersonelKategori = peg.kategori || resolved.kategori || 'NON_KEMENAG';
+    if (kat === 'ASN_KEMENAG' && !peg.nip.trim()) {
+      showToast('Isi NIP untuk ASN Kemenag atau ubah status menjadi Non-ASN / Non-Kemenag');
+      return;
     }
+
+    const updatedManual = saveManualPersonelToHistory({
+      ...peg,
+      kategori: kat,
+      nip: peg.nip.trim() || '-',
+      pangkatGolongan: peg.pangkatGolongan.trim() || '-',
+      sumber: 'manual',
+    });
+    setManualPersonelHistory(updatedManual);
+    setPersonelOverrides(loadPersonelCategoryOverrides());
+    setHiddenPersonelKeys(loadHiddenPersonelKeys());
+
+    if (kat === 'ASN_KEMENAG' && normalizeCleanNip(peg.nip).length >= 8) {
+      const exists = directory.some((d) => d.nip.trim() === peg.nip.trim());
+      if (exists) {
+        setDirectory((prev) =>
+          prev.map((d) =>
+            d.nip.trim() === peg.nip.trim()
+              ? {
+                  ...d,
+                  nama: peg.nama,
+                  pangkatGolongan: peg.pangkatGolongan,
+                  jabatan: peg.jabatan,
+                  kategori: 'ASN_KEMENAG',
+                }
+              : d
+          )
+        );
+      } else {
+        setDirectory((prev) => [
+          { ...peg, id: `dir-${Date.now()}`, kategori: 'ASN_KEMENAG' },
+          ...prev,
+        ]);
+      }
+    }
+
+    showToast(
+      `${peg.nama} disimpan ke memori personel (${PERSONEL_KATEGORI_META[kat].label})`
+    );
   };
 
   const handleSelectSingleFromDir = (peg: Pegawai) => {
@@ -1495,16 +1441,78 @@ export default function App() {
     setDirTargetIndex(null);
   };
 
+  const handlePickPersonelFromQuickSearch = (peg: Pegawai) => {
+    setSurat((prev) => {
+      const cleanSelNip = normalizeCleanNip(peg.nip);
+      const cleanSelName = normalizeFullPersonelName(peg.nama);
+      const alreadyExists = prev.pegawaiList.some((m) => {
+        const mNip = normalizeCleanNip(m.nip);
+        const mName = normalizeFullPersonelName(m.nama);
+        return (
+          (cleanSelNip && mNip === cleanSelNip) ||
+          (cleanSelName && mName === cleanSelName)
+        );
+      });
+      if (alreadyExists) {
+        return prev;
+      }
+
+      const emptyIdx = prev.pegawaiList.findIndex(
+        (p) =>
+          !p.nama.trim() &&
+          (!p.nip.trim() || p.nip.trim() === '-') &&
+          !p.jabatan.trim()
+      );
+      if (emptyIdx !== -1) {
+        const next = [...prev.pegawaiList];
+        next[emptyIdx] = {
+          ...peg,
+          id: next[emptyIdx].id || `peg-${Date.now()}`,
+        };
+        return { ...prev, pegawaiList: next };
+      }
+
+      const next = [
+        ...prev.pegawaiList,
+        { ...peg, id: `peg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}` },
+      ];
+      let nextKriteria = prev.kriteria;
+      if (next.length === 1) nextKriteria = 'sendiri';
+      else if (next.length <= 3) nextKriteria = 'tiga_orang';
+      else nextKriteria = 'terlampir';
+
+      return {
+        ...prev,
+        kriteria: nextKriteria,
+        pegawaiList: next,
+      };
+    });
+    setQuickPersonelQuery('');
+    setQuickSearchFocused(false);
+  };
+
   const handleSelectMultipleFromDir = (selectedList: Pegawai[]) => {
     setSurat((prev) => {
       const baseList = dirForceMulti
         ? []
         : prev.pegawaiList.filter(
-            (p) => p.nama.trim() || p.nip.trim() || p.jabatan.trim()
+            (p) =>
+              p.nama.trim() ||
+              (p.nip.trim() && p.nip.trim() !== '-') ||
+              p.jabatan.trim()
           );
       const merged = [...baseList];
       selectedList.forEach((sel) => {
-        if (!merged.some((m) => m.nip === sel.nip)) {
+        const selNip = normalizeCleanNip(sel.nip);
+        const selName = normalizeFullPersonelName(sel.nama);
+        const dup = merged.some((m) => {
+          const mNip = normalizeCleanNip(m.nip);
+          const mName = normalizeFullPersonelName(m.nama);
+          return (
+            (selNip && mNip === selNip) || (selName && mName === selName)
+          );
+        });
+        if (!dup) {
           merged.push({ ...sel, id: `peg-${Date.now()}-${Math.random()}` });
         }
       });
@@ -1525,7 +1533,7 @@ export default function App() {
       };
     });
     setDirForceMulti(false);
-    showToast(`${selectedList.length} pegawai ditambahkan ke Surat Tugas`);
+    showToast(`${selectedList.length} personel ditambahkan ke Surat Tugas`);
   };
 
   // Check schedule conflicts across sheet rows, local archive, and 2026 migration (Anti SPJ Ganda)
@@ -1552,6 +1560,9 @@ export default function App() {
   const handleSaveToDraft = () => {
     checkConflictsAndProceed(surat, () => {
       upsertLocalDraftEntry(surat, 'Draft');
+      setManualPersonelHistory(
+        saveMultipleManualPersonelToHistory(surat.pegawaiList, directory)
+      );
       showToast('Surat berhasil disimpan ke Draft');
     });
   };
@@ -1608,11 +1619,6 @@ export default function App() {
       return;
     }
 
-    if (debounceSyncTimerRef.current !== null) {
-      window.clearTimeout(debounceSyncTimerRef.current);
-      debounceSyncTimerRef.current = null;
-    }
-
     checkConflictsAndProceed(surat, () => {
       setDownloadConfirmModal({
         format,
@@ -1627,14 +1633,6 @@ export default function App() {
     const { format } = downloadConfirmModal;
 
     setDownloadConfirmModal({ format, errorMessage: null, isBusy: true });
-
-    if (inFlightPromiseRef.current) {
-      try {
-        await inFlightPromiseRef.current;
-      } catch {
-        // continue after in-flight sync finishes
-      }
-    }
 
     const finalSurat: SuratTugasData = {
       ...surat,
@@ -1691,24 +1689,17 @@ export default function App() {
         liveRows = bridgeRowsRes.rows;
       }
 
-      const excludeAutoSavedId =
-        !copiedSourceRef &&
-        sessionAutoSavedIdRef.current &&
-        sessionAutoSavedIdRef.current === finalSurat.id
-          ? sessionAutoSavedIdRef.current
-          : null;
-
-      const filteredLiveRows = excludeAutoSavedId
-        ? liveRows.filter((r) => r.idSurat.trim() !== excludeAutoSavedId)
-        : liveRows;
-      const filteredArsip = excludeAutoSavedId
-        ? arsipList.filter((a) => a.data.id.trim() !== excludeAutoSavedId)
-        : arsipList;
+      const rowsForDuplicateCheck =
+        liveRows.length > 0
+          ? liveRows
+          : targetYear === selectedYear
+          ? sheetRows
+          : [];
 
       const duplicateMatch = findDuplicateSuratAcrossSources(
         finalSurat,
-        filteredLiveRows,
-        filteredArsip,
+        rowsForDuplicateCheck,
+        arsipList,
         targetYear === '2026' ? migrasiSt2026Items : []
       );
 
@@ -1778,6 +1769,9 @@ export default function App() {
       }
 
       upsertLocalDraftEntry(finalSurat, 'Tercatat');
+      setManualPersonelHistory(
+        saveMultipleManualPersonelToHistory(finalSurat.pegawaiList, directory)
+      );
 
       // Export file BEFORE clearing/resetting form state so #surat-preview-paper stays intact for PDF capture
       setExportingFormat(format);
@@ -1819,6 +1813,9 @@ export default function App() {
         pegawaiList: surat.pegawaiList.map((p) => ({ ...p })),
       };
       await runFileExport(format, exportDraft);
+      setManualPersonelHistory(
+        saveMultipleManualPersonelToHistory(exportDraft.pegawaiList, directory)
+      );
       setDownloadConfirmModal(null);
       resetFormAfterDownload();
       showToast(
@@ -1941,6 +1938,9 @@ export default function App() {
       }
 
       upsertLocalDraftEntry(overwriteDraft, 'Tercatat');
+      setManualPersonelHistory(
+        saveMultipleManualPersonelToHistory(overwriteDraft.pegawaiList, directory)
+      );
       await runFileExport(format, overwriteDraft);
       setDuplicateWarning(null);
       resetFormAfterDownload();
@@ -2015,6 +2015,9 @@ export default function App() {
       }
 
       upsertLocalDraftEntry(newDraft, 'Tercatat');
+      setManualPersonelHistory(
+        saveMultipleManualPersonelToHistory(newDraft.pegawaiList, directory)
+      );
       await runFileExport(format, newDraft);
       setDuplicateWarning(null);
       resetFormAfterDownload();
@@ -2152,89 +2155,31 @@ export default function App() {
     const token = getAccessToken();
     const canUseOwnerDirect = Boolean(token) && isOwnerAccount(googleUser?.email);
     const hasSheetsTransport = bridgeConnected || canUseOwnerDirect;
-    const currentSig = computeSuratSignature(surat);
-    const hasPendingDebounce =
-      hasSheetsTransport &&
-      isSuratReadyForAutoSync(surat) &&
-      currentSig !== initialSigRef.current &&
-      currentSig !== lastSyncedSigRef.current &&
-      currentSig !== lastAttemptedSigRef.current;
-
-    if (autoSyncStatus === 'syncing') {
-      return (
-        <span
-          role="status"
-          aria-live="polite"
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-full border bg-amber-50 night:bg-amber-100/80 dark:bg-amber-950/50 text-amber-800 night:text-[#5c4314] dark:text-amber-300 border-amber-200 dark:border-amber-800 whitespace-nowrap shrink-0"
-        >
-          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse shrink-0" />
-          Menyimpan...
-        </span>
-      );
-    }
-
-    if (autoSyncStatus === 'error') {
-      return (
-        <button
-          type="button"
-          onClick={handleRetryAutoSync}
-          title={autoSyncError || 'Sinkronisasi ke Google Sheets gagal — klik untuk mencoba ulang'}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-full border bg-red-50 night:bg-red-100/80 dark:bg-red-950/50 text-red-700 night:text-red-900 dark:text-red-300 border-red-200 dark:border-red-800 hover:bg-red-100 dark:hover:bg-red-950/80 transition-colors whitespace-nowrap shrink-0"
-        >
-          <span className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0" />
-          Gagal Sync — Klik untuk Ulang
-        </button>
-      );
-    }
-
-    if (autoSyncStatus === 'synced') {
-      return (
-        <span
-          role="status"
-          aria-live="polite"
-          title={`Tersinkron otomatis ke Google Sheets (Sheet ${getTargetYearForSurat(surat)})`}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-full border bg-emerald-50 night:bg-emerald-900/15 dark:bg-emerald-950/50 text-[#0B5D3B] dark:text-emerald-300 border-emerald-200 night:border-emerald-700/35 dark:border-emerald-800 whitespace-nowrap shrink-0"
-        >
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-          Tersinkron ke Sheets
-        </span>
-      );
-    }
 
     if (!hasSheetsTransport) {
       return (
         <button
           type="button"
           onClick={() => setActiveTab('sheets')}
-          title="Hubungkan Jembatan Apps Script atau login Admin untuk mengaktifkan auto-sync"
+          title="Pengeditan disimpan sebagai Draft lokal. Hubungkan Jembatan Apps Script atau login Admin untuk mencatat ke Google Sheets saat unduh."
           className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-full border st-surface-muted st-text-secondary hover:opacity-90 transition-colors whitespace-nowrap shrink-0"
         >
           <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
-          Mode Lokal
+          Mode Draft Lokal
         </button>
-      );
-    }
-
-    if (hasPendingDebounce) {
-      return (
-        <span
-          role="status"
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-full border st-surface-muted st-text-secondary whitespace-nowrap shrink-0"
-        >
-          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
-          Menyimpan...
-        </span>
       );
     }
 
     return (
       <span
         role="status"
-        title={`Auto-sync Google Sheets aktif (Sheet ${getTargetYearForSurat(surat)})`}
-        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-full border st-surface-muted st-text-secondary whitespace-nowrap shrink-0"
+        title={`Perubahan disimpan ke Draft lokal. Data dikirim ke Google Sheets (Sheet ${getTargetYearForSurat(
+          surat
+        )}) hanya saat Unduh dikonfirmasi.`}
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-full border bg-emerald-50 night:bg-emerald-900/15 dark:bg-emerald-950/50 text-[#0B5D3B] dark:text-emerald-300 border-emerald-200 night:border-emerald-700/35 dark:border-emerald-800 whitespace-nowrap shrink-0"
       >
-        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500/70 shrink-0" />
-        Siap Auto-Sync
+        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+        Draft Lokal · Simpan saat Unduh
       </span>
     );
   };
@@ -2845,34 +2790,19 @@ export default function App() {
                 ...draft,
                 pegawaiList: draft.pegawaiList.map((p) => ({ ...p })),
               };
-              const loadedSig = computeSuratSignature(loadedDraft);
-              initialSigRef.current = loadedSig;
-              lastAttemptedSigRef.current = '';
-              setAutoSyncError(null);
-              if (asTemplateCopy) {
-                setCopiedSourceRef({
-                  sourceId: loadedDraft.id,
-                  fingerprint: generateSuratFingerprint(loadedDraft),
-                });
-                lastSyncedSigRef.current = '';
-                setAutoSyncStatus('idle');
-              } else {
-                setCopiedSourceRef(null);
-                lastSyncedSigRef.current = loadedSig;
-                setAutoSyncStatus('synced');
-              }
               setSurat(loadedDraft);
               setActiveTab('editor');
               showToast(
                 asTemplateCopy
-                  ? 'Salinan Surat Tugas dimuat ke editor (referensi asal dipertahankan hingga data inti diubah)'
-                  : 'Data Surat Tugas dari Google Sheets dimuat ke editor'
+                  ? 'Surat Tugas disalin ke editor (ID Surat asli dipertahankan untuk revisi)'
+                  : 'Data Surat Tugas dari Google Sheets dimuat ke editor (ID Surat dipertahankan)'
               );
             }}
             onOpenSpd={handleOpenSpd}
             onDeleteTrackedRow={handleDeleteTrackedRow}
             localNotDuplicateKeys={notDuplicateKeys}
             onMarkNotDuplicate={handleMarkNotDuplicate}
+            harvestedPersonelCount={unifiedPersonelList.length}
           />
         </main>
       )}
@@ -2886,17 +2816,9 @@ export default function App() {
                 ...item.data,
                 pegawaiList: item.data.pegawaiList.map((p) => ({ ...p })),
               };
-              const loadedSig = computeSuratSignature(loadedDraft);
-              setCopiedSourceRef(null);
-              initialSigRef.current = loadedSig;
-              lastSyncedSigRef.current =
-                item.status === 'Tercatat' ? loadedSig : '';
-              lastAttemptedSigRef.current = '';
-              setAutoSyncError(null);
-              setAutoSyncStatus(item.status === 'Tercatat' ? 'synced' : 'idle');
               setSurat(loadedDraft);
               setActiveTab('editor');
-              showToast('Draft dimuat ke editor');
+              showToast('Draft dimuat ke editor (ID Surat dipertahankan)');
             }}
             onDeleteArsip={(id) => {
               setArsipList((prev) => prev.filter((a) => a.id !== id));
@@ -2943,19 +2865,28 @@ export default function App() {
 
             <hr className="st-border" />
 
-            {/* 1. KRITERIA KEBERANGKATAN */}
+            {/* 1. KRITERIA KEBERANGKATAN & TOMBOL SURAT BARU */}
             <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-xs font-semibold st-text-primary">
-                  1. Kriteria Keberangkatan
-                </label>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <div>
+                  <label className="text-xs font-semibold st-text-primary block">
+                    1. Kriteria Keberangkatan
+                  </label>
+                  <span
+                    className="text-[10.5px] font-mono-tabular st-text-muted"
+                    title="ID Surat tetap dikunci selama Anda merevisi surat ini"
+                  >
+                    ID Surat Aktif: {surat.id}
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={handleResetBlank}
-                  className="inline-flex items-center gap-1 text-xs font-medium st-text-muted hover:text-slate-900 night:hover:text-[#3b3228] dark:hover:text-slate-100 transition-colors"
+                  className="min-h-[34px] inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 night:text-[#3b3228] dark:text-slate-200 st-surface-muted border st-border rounded-lg hover:opacity-90 transition-colors whitespace-nowrap shrink-0"
+                  title="Kosongkan seluruh formulir untuk membuat Surat Tugas kegiatan baru dengan ID baru"
                 >
-                  <RotateCcw className="w-3 h-3" />
-                  Kosongkan
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Buat Surat Baru (Kosongkan Form)
                 </button>
               </div>
               <div className="grid grid-cols-3 gap-1 p-1 st-surface-muted rounded-lg border">
@@ -3162,7 +3093,7 @@ export default function App() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-xs font-semibold st-text-primary">
-                    4. Data Pegawai ({surat.pegawaiList.length} Orang)
+                    4. Data Pegawai &amp; Personel ({surat.pegawaiList.length} Orang)
                   </h2>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -3175,26 +3106,228 @@ export default function App() {
                     className="min-h-[40px] inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 night:bg-emerald-900/15 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-950/80 rounded-md transition-colors whitespace-nowrap shrink-0"
                   >
                     <Users className="w-3.5 h-3.5" />
-                    Pilih dari Direktori
+                    Buka Direktori ({unifiedPersonelList.length.toLocaleString('id-ID')})
                   </button>
                   {canAddMorePegawai && (
                     <button
                       type="button"
-                      onClick={handleAddPegawaiSlot}
+                      onClick={() => handleAddManualPegawaiSlot()}
                       className="min-h-[40px] inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium st-text-secondary st-surface-muted hover:opacity-90 rounded-md transition-colors whitespace-nowrap shrink-0"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      Tambah
+                      Input Manual
                     </button>
                   )}
                 </div>
+              </div>
+
+              {/* KOTAK PENCARIAN CEPAT + FILTER TAB KATEGORI + SARAN PENCARIAN */}
+              <div className="p-3 rounded-lg border st-border st-surface-muted space-y-2.5">
+                <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter kategori pencarian personel">
+                  {(
+                    [
+                      ['ALL', 'Semua'],
+                      ['ASN_KEMENAG', 'ASN Kemenag'],
+                      ['NON_ASN_KEMENAG', 'Non-ASN Kemenag'],
+                      ['NON_KEMENAG', 'Non-Kemenag'],
+                    ] as Array<[PersonelFilterTab, string]>
+                  ).map(([tabId, label]) => {
+                    const isActive = quickPersonelFilter === tabId;
+                    return (
+                      <button
+                        key={tabId}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        onClick={() => {
+                          setQuickPersonelFilter(tabId);
+                          setQuickSearchFocused(true);
+                        }}
+                        className={`px-2 py-1 text-[11px] font-semibold rounded-full border transition-colors whitespace-nowrap ${
+                          isActive
+                            ? 'bg-[#0B5D3B] text-white border-[#0B5D3B]'
+                            : 'st-surface st-text-secondary st-border hover:opacity-90'
+                        }`}
+                      >
+                        {label} ({personelCategoryCounts[tabId].toLocaleString('id-ID')})
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 st-text-muted absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={quickPersonelQuery}
+                    onFocus={() => setQuickSearchFocused(true)}
+                    onBlur={() => {
+                      window.setTimeout(() => setQuickSearchFocused(false), 180);
+                    }}
+                    onChange={(e) => {
+                      setQuickPersonelQuery(e.target.value);
+                      setQuickSearchFocused(true);
+                    }}
+                    placeholder="Cari cepat nama, NIP, jabatan, atau instansi (DUK, Riwayat Sheets & Lokal)..."
+                    className="w-full min-h-[38px] pl-8 pr-8 py-1.5 text-xs st-input border rounded-md focus:outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 focus:border-[#0B5D3B]"
+                  />
+                  {quickPersonelQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setQuickPersonelQuery('')}
+                      aria-label="Bersihkan pencarian"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 st-text-muted hover:st-text-primary"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {(quickSearchFocused || quickPersonelQuery.trim().length > 0) &&
+                  (quickPersonelQuery.trim().length > 0 ||
+                    quickPersonelFilter !== 'ALL') && (
+                    <div className="st-surface border st-border rounded-lg divide-y divide-slate-100 night:divide-[#e4d5b3] dark:divide-slate-700/70 max-h-64 overflow-y-auto shadow-sm">
+                      {quickPersonelSuggestions.length === 0 ? (
+                        <div className="p-3 text-center space-y-2">
+                          <p className="text-xs st-text-muted">
+                            Tidak ditemukan personel yang cocok dengan &ldquo;
+                            {quickPersonelQuery}&rdquo;.
+                          </p>
+                          <button
+                            type="button"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => {
+                              const kat: PersonelKategori =
+                                quickPersonelFilter === 'ALL'
+                                  ? 'NON_KEMENAG'
+                                  : quickPersonelFilter;
+                              handleAddManualPegawaiSlot({
+                                nama: quickPersonelQuery.trim(),
+                                kategori: kat,
+                              });
+                              setQuickPersonelQuery('');
+                              setQuickSearchFocused(false);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-white bg-[#0B5D3B] rounded-md hover:bg-[#09492E]"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            Tambah Manual &ldquo;{quickPersonelQuery.trim() || 'Personel Baru'}&rdquo;
+                          </button>
+                        </div>
+                      ) : (
+                        quickPersonelSuggestions.map((sug) => {
+                          const kat: PersonelKategori =
+                            sug.kategori || 'ASN_KEMENAG';
+                          const katMeta = PERSONEL_KATEGORI_META[kat];
+                          const isNonDukHistory =
+                            sug.sumber !== 'duk' ||
+                            Boolean(
+                              sug.manualOverride || sug.manualOverrideKategori
+                            ) ||
+                            kat !== 'ASN_KEMENAG';
+                          const isMenuOpen = openQuickCategoryMenuId === sug.id;
+                          return (
+                            <div
+                              key={`qs-${sug.id}-${sug.nama}`}
+                              className="px-3 py-2 hover:bg-slate-50 night:hover:bg-[#f5ecd5] dark:hover:bg-slate-800/60 transition-colors"
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <button
+                                  type="button"
+                                  onMouseDown={(e) => e.preventDefault()}
+                                  onClick={() => {
+                                    setOpenQuickCategoryMenuId(null);
+                                    handlePickPersonelFromQuickSearch(sug);
+                                  }}
+                                  className="min-w-0 flex-1 text-left focus:outline-none"
+                                >
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="text-xs font-semibold st-text-primary">
+                                      {sug.nama}
+                                    </span>
+                                    <span
+                                      className={`inline-flex items-center px-1.5 py-0.5 text-[10px] font-semibold rounded border whitespace-nowrap ${katMeta.badgeClass}`}
+                                    >
+                                      {katMeta.label}
+                                    </span>
+                                  </div>
+                                  <div className="text-[11px] st-text-secondary mt-0.5 line-clamp-1">
+                                    {sug.jabatan && sug.jabatan !== '-'
+                                      ? sug.jabatan
+                                      : sug.unitKerja ||
+                                        'Jabatan / instansi belum diisi'}
+                                    {sug.unitKerja &&
+                                      sug.jabatan &&
+                                      !sug.jabatan
+                                        .toLowerCase()
+                                        .includes(sug.unitKerja.toLowerCase()) && (
+                                        <span className="st-text-muted">
+                                          {' '}
+                                          · {sug.unitKerja}
+                                        </span>
+                                      )}
+                                  </div>
+                                  {sug.nip && sug.nip !== '-' && (
+                                    <div className="text-[10.5px] font-mono-tabular st-text-muted">
+                                      NIP: {sug.nip}
+                                    </div>
+                                  )}
+                                </button>
+
+                                {isNonDukHistory && (
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    <PersonelCategoryTrigger
+                                      compact
+                                      preventBlurOnMouseDown
+                                      isOpen={isMenuOpen}
+                                      onToggle={() =>
+                                        setOpenQuickCategoryMenuId((cur) =>
+                                          cur === sug.id ? null : sug.id
+                                        )
+                                      }
+                                    />
+                                    <button
+                                      type="button"
+                                      onMouseDown={(e) => e.preventDefault()}
+                                      onClick={() =>
+                                        handleDeleteLocalPersonelHistory(sug)
+                                      }
+                                      title="Hapus dari riwayat lokal"
+                                      aria-label={`Hapus ${sug.nama} dari riwayat lokal`}
+                                      className="p-1 st-text-muted hover:text-red-600 dark:hover:text-red-400 rounded"
+                                    >
+                                      <Trash2 className="w-3 h-3" />
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+
+                              {isNonDukHistory && isMenuOpen && (
+                                <PersonelCategoryMenu
+                                  preventBlurOnMouseDown
+                                  pegawai={sug}
+                                  currentKategori={kat}
+                                  onSelectCategory={(nextKat) =>
+                                    handleChangePersonelCategory(sug, nextKat)
+                                  }
+                                  onClose={() =>
+                                    setOpenQuickCategoryMenuId(null)
+                                  }
+                                />
+                              )}
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
               </div>
 
               <div className="space-y-3">
                 {surat.pegawaiList.length === 0 && (
                   <div className="border border-dashed st-border rounded-lg p-4 st-surface-muted text-center space-y-2.5">
                     <p className="text-xs st-text-secondary">
-                      Belum ada pegawai dipilih. Pilih pegawai dari direktori, unggah PDF surat dasar di atas, atau isi manual.
+                      Belum ada pegawai dipilih. Cari lewat kolom di atas, buka direktori lengkap, unggah PDF surat dasar, atau isi manual.
                     </p>
                     <div className="flex flex-wrap items-center justify-center gap-2">
                       <button
@@ -3212,7 +3345,7 @@ export default function App() {
                       </button>
                       <button
                         type="button"
-                        onClick={handleAddPegawaiSlot}
+                        onClick={() => handleAddManualPegawaiSlot()}
                         className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium st-text-primary st-surface border st-border rounded-md hover:opacity-90 transition-colors"
                       >
                         <Plus className="w-3.5 h-3.5" />
@@ -3253,16 +3386,64 @@ export default function App() {
                     },
                   ];
                   const ph = exampleSamples[idx % exampleSamples.length];
+                  const classifiedCard = classifyAndEnrichPersonel(
+                    peg,
+                    dukIndex,
+                    peg.manualOverrideKategori ? peg.kategori : undefined
+                  );
+                  const cardKategori: PersonelKategori =
+                    peg.kategori || classifiedCard.kategori || 'NON_KEMENAG';
+                  const cardKatMeta = PERSONEL_KATEGORI_META[cardKategori];
+                  const isOptionalNipPangkat = cardKategori !== 'ASN_KEMENAG';
+                  const cardUnitInfo =
+                    peg.unitKerja || classifiedCard.unitKerja || '';
+
+                  const namaQuery = peg.nama.trim().toLowerCase();
+                  const inlineSuggestions =
+                    activeNamaSuggestIndex === idx && namaQuery.length >= 2
+                      ? unifiedPersonelList
+                          .filter(
+                            (p) =>
+                              p.nama.toLowerCase().includes(namaQuery) ||
+                              p.nip.toLowerCase().includes(namaQuery) ||
+                              (p.unitKerja || '')
+                                .toLowerCase()
+                                .includes(namaQuery)
+                          )
+                          .slice(0, 6)
+                      : [];
 
                   return (
                     <div
                       key={peg.id}
                       className="border rounded-lg p-3.5 st-surface-muted space-y-2.5"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold st-text-secondary font-mono-tabular">
-                          Pegawai {idx + 1}
-                        </span>
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-xs font-semibold st-text-secondary font-mono-tabular">
+                              Pegawai {idx + 1}
+                            </span>
+                            <span
+                              className={`inline-flex items-center px-1.5 py-0.5 text-[10px] font-semibold rounded border whitespace-nowrap ${cardKatMeta.badgeClass}`}
+                            >
+                              {cardKatMeta.label}
+                            </span>
+                          </div>
+                          {(peg.jabatan || cardUnitInfo) && (
+                            <div className="text-[11px] st-text-muted line-clamp-1">
+                              {peg.jabatan && peg.jabatan !== '-'
+                                ? peg.jabatan
+                                : cardUnitInfo}
+                              {cardUnitInfo &&
+                                peg.jabatan &&
+                                !peg.jabatan
+                                  .toLowerCase()
+                                  .includes(cardUnitInfo.toLowerCase()) &&
+                                ` · ${cardUnitInfo}`}
+                            </div>
+                          )}
+                        </div>
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
@@ -3280,7 +3461,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => handleSavePegawaiToDirectory(peg)}
-                            title="Simpan pegawai ini ke Direktori Pegawai"
+                            title="Simpan personel ini ke memori personel lokal"
                             className="inline-flex items-center gap-1 text-xs font-medium st-text-secondary hover:text-slate-900 night:hover:text-[#3b3228] dark:hover:text-slate-100 whitespace-nowrap shrink-0"
                           >
                             <UserCheck className="w-3 h-3" />
@@ -3299,24 +3480,121 @@ export default function App() {
                         </div>
                       </div>
 
+                      {/* Pilihan 3 Status Personel */}
+                      <div>
+                        <span className="block text-[10.5px] font-medium st-text-muted mb-1">
+                          Status Kepegawaian / Instansi
+                        </span>
+                        <div className="grid grid-cols-3 gap-1">
+                          {(
+                            [
+                              'ASN_KEMENAG',
+                              'NON_ASN_KEMENAG',
+                              'NON_KEMENAG',
+                            ] as PersonelKategori[]
+                          ).map((katOption) => {
+                            const meta = PERSONEL_KATEGORI_META[katOption];
+                            const selected = cardKategori === katOption;
+                            return (
+                              <button
+                                key={katOption}
+                                type="button"
+                                onClick={() =>
+                                  handleChangeCardKategori(idx, katOption)
+                                }
+                                className={`px-2 py-1 text-[10.5px] font-semibold rounded border text-center transition-colors truncate ${
+                                  selected
+                                    ? `${meta.badgeClass} ring-1 ring-current`
+                                    : 'st-surface st-text-muted st-border hover:opacity-90'
+                                }`}
+                                title={meta.formLabel}
+                              >
+                                {meta.formLabel}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <div className="sm:col-span-2">
+                        <div className="sm:col-span-2 relative">
                           <label className="block text-[11px] font-medium st-text-secondary mb-0.5">
-                            Nama Lengkap & Gelar
+                            Nama Lengkap &amp; Gelar
                           </label>
                           <input
                             type="text"
                             value={peg.nama}
-                            onChange={(e) =>
-                              updatePegawaiField(idx, 'nama', e.target.value)
-                            }
+                            onFocus={() => setActiveNamaSuggestIndex(idx)}
+                            onBlur={() => {
+                              window.setTimeout(
+                                () =>
+                                  setActiveNamaSuggestIndex((cur) =>
+                                    cur === idx ? null : cur
+                                  ),
+                                180
+                              );
+                            }}
+                            onChange={(e) => {
+                              updatePegawaiField(idx, 'nama', e.target.value);
+                              setActiveNamaSuggestIndex(idx);
+                            }}
                             placeholder={ph.nama}
                             className="w-full px-2.5 py-1.5 text-sm st-input border rounded-md focus:outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 focus:border-[#0B5D3B]"
                           />
+                          {inlineSuggestions.length > 0 && (
+                            <div className="absolute left-0 right-0 z-20 mt-1 st-surface border st-border rounded-lg shadow-lg divide-y divide-slate-100 night:divide-[#e4d5b3] dark:divide-slate-700/70 max-h-52 overflow-y-auto">
+                              {inlineSuggestions.map((sug) => {
+                                const kat: PersonelKategori =
+                                  sug.kategori || 'ASN_KEMENAG';
+                                const katMeta = PERSONEL_KATEGORI_META[kat];
+                                return (
+                                  <button
+                                    key={`isug-${sug.id}-${sug.nama}`}
+                                    type="button"
+                                    onMouseDown={(e) => e.preventDefault()}
+                                    onClick={() => {
+                                      setSurat((prev) => {
+                                        const next = [...prev.pegawaiList];
+                                        next[idx] = {
+                                          ...sug,
+                                          id: next[idx]?.id || sug.id,
+                                        };
+                                        return { ...prev, pegawaiList: next };
+                                      });
+                                      setActiveNamaSuggestIndex(null);
+                                    }}
+                                    className="w-full text-left px-3 py-2 hover:bg-slate-50 night:hover:bg-[#f5ecd5] dark:hover:bg-slate-800/60 transition-colors"
+                                  >
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span className="text-xs font-semibold st-text-primary">
+                                        {sug.nama}
+                                      </span>
+                                      <span
+                                        className={`inline-flex items-center px-1.5 py-0.5 text-[10px] font-semibold rounded border ${katMeta.badgeClass}`}
+                                      >
+                                        {katMeta.label}
+                                      </span>
+                                    </div>
+                                    <div className="text-[11px] st-text-secondary mt-0.5 line-clamp-1">
+                                      {sug.jabatan && sug.jabatan !== '-'
+                                        ? sug.jabatan
+                                        : sug.unitKerja || '-'}
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
                         </div>
                         <div>
                           <label className="block text-[11px] font-medium st-text-secondary mb-0.5">
                             NIP / NI PPPK
+                            {isOptionalNipPangkat && (
+                              <span className="st-text-muted font-normal">
+                                {' '}
+                                (Opsional, default &quot;-&quot;)
+                              </span>
+                            )}
                           </label>
                           <input
                             type="text"
@@ -3324,13 +3602,24 @@ export default function App() {
                             onChange={(e) =>
                               updatePegawaiField(idx, 'nip', e.target.value)
                             }
-                            placeholder={ph.nip}
+                            onBlur={(e) => {
+                              if (isOptionalNipPangkat && !e.target.value.trim()) {
+                                updatePegawaiField(idx, 'nip', '-');
+                              }
+                            }}
+                            placeholder={isOptionalNipPangkat ? '-' : ph.nip}
                             className="w-full px-2.5 py-1.5 text-sm font-mono-tabular st-input border rounded-md focus:outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 focus:border-[#0B5D3B]"
                           />
                         </div>
                         <div>
                           <label className="block text-[11px] font-medium st-text-secondary mb-0.5">
                             Pangkat / Golongan
+                            {isOptionalNipPangkat && (
+                              <span className="st-text-muted font-normal">
+                                {' '}
+                                (Opsional, default &quot;-&quot;)
+                              </span>
+                            )}
                           </label>
                           <input
                             type="text"
@@ -3343,13 +3632,20 @@ export default function App() {
                                 e.target.value
                               )
                             }
-                            placeholder={ph.pangkat}
+                            onBlur={(e) => {
+                              if (isOptionalNipPangkat && !e.target.value.trim()) {
+                                updatePegawaiField(idx, 'pangkatGolongan', '-');
+                              }
+                            }}
+                            placeholder={
+                              isOptionalNipPangkat ? '-' : ph.pangkat
+                            }
                             className="w-full px-2.5 py-1.5 text-sm st-input border rounded-md focus:outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 focus:border-[#0B5D3B]"
                           />
                         </div>
                         <div className="sm:col-span-2">
                           <label className="block text-[11px] font-medium st-text-secondary mb-0.5">
-                            Jabatan
+                            Jabatan / Asal Instansi
                           </label>
                           <input
                             type="text"
@@ -3357,7 +3653,11 @@ export default function App() {
                             onChange={(e) =>
                               updatePegawaiField(idx, 'jabatan', e.target.value)
                             }
-                            placeholder={ph.jabatan}
+                            placeholder={
+                              isOptionalNipPangkat
+                                ? 'Contoh: Guru MTs Swasta / Pramubakti / Pengurus BWI Kab. Jember'
+                                : ph.jabatan
+                            }
                             className="w-full px-2.5 py-1.5 text-sm st-input border rounded-md focus:outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 focus:border-[#0B5D3B]"
                           />
                         </div>
@@ -3813,12 +4113,13 @@ export default function App() {
       {/* DIRECTORY PICKER MODAL */}
       <PegawaiDirectoryModal
         isOpen={dirModalOpen}
-        directory={directory}
+        directory={unifiedPersonelList}
         multiSelect={
           dirForceMulti ||
           (dirTargetIndex === null && surat.kriteria !== 'sendiri')
         }
         alreadySelectedNips={surat.pegawaiList.map((p) => p.nip)}
+        alreadySelectedNames={surat.pegawaiList.map((p) => p.nama)}
         onClose={() => {
           setDirModalOpen(false);
           setDirTargetIndex(null);
@@ -3836,21 +4137,28 @@ export default function App() {
           }
         }}
         onSelectMultiple={handleSelectMultipleFromDir}
+        onChangeCategory={handleChangePersonelCategory}
+        onDeleteLocalHistory={handleDeleteLocalPersonelHistory}
+        onRequestManualAdd={(prefillNama, defaultKategori) => {
+          handleAddManualPegawaiSlot({
+            nama: prefillNama,
+            kategori: defaultKategori,
+          });
+        }}
       />
 
-      {/* GOOGLE SHEETS SIGN-IN PROMPT MODAL (only when user clicks retry without Bridge/Admin connection) */}
-      <SheetsAuthPromptModal
-        isOpen={authPromptDraft !== null}
-        targetYear={
-          authPromptDraft
-            ? getTargetYearForSurat(authPromptDraft)
-            : String(new Date().getFullYear())
-        }
-        isConnecting={isGoogleConnecting}
-        pendingActionLabel={null}
-        onSignIn={() => void handleGoogleLogin()}
-        onOpenTrackingTab={() => setActiveTab('sheets')}
-        onClose={() => setAuthPromptDraft(null)}
+      {/* 2-STEP CONFIRMATION MODAL FOR PROMOTING PERSONEL TO ASN KEMENAG */}
+      <ConfirmAsnCategoryModal
+        pegawai={pendingAsnConfirm?.pegawai || null}
+        onConfirmAsn={(peg) => {
+          const cardIdx = pendingAsnConfirm?.cardIndex;
+          applyPersonelCategoryChange(peg, 'ASN_KEMENAG', {
+            cardIndex: cardIdx,
+            toastText: 'Status berhasil diubah menjadi ASN Kemenag.',
+          });
+          setPendingAsnConfirm(null);
+        }}
+        onCancel={() => setPendingAsnConfirm(null)}
       />
 
       {/* PRE-DOWNLOAD CONFIRMATION & AUTO-SAVE TO GOOGLE SPREADSHEET MODAL */}
@@ -3882,6 +4190,10 @@ export default function App() {
           duplicateWarning?.targetYear || String(new Date().getFullYear())
         }
         namaKegiatan={duplicateWarning?.draft.namaKegiatan || ''}
+        existingIdSurat={duplicateWarning?.match.row.idSurat || ''}
+        existingPegawai={
+          duplicateWarning?.match.row.daftarPegawaiRingkas || ''
+        }
         matchedBy={duplicateWarning?.match.matchedBy || 'fingerprint'}
         source={duplicateWarning?.match.source || 'sheets'}
         busyAction={duplicateBusyAction}

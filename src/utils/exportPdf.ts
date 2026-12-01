@@ -53,19 +53,20 @@ function sliceCanvasVertically(
   return slice;
 }
 
-/**
- * Exports `#surat-preview-paper` (all `.surat-a4` pages) into a crisp A4 portrait PDF
- * with pure white paper background and sharp black text regardless of active UI theme or zoom.
- */
-export async function exportSuratTugasPdf(data: SuratTugasData): Promise<void> {
-  const previewRoot = document.getElementById('surat-preview-paper');
-  if (!previewRoot) {
-    throw new Error('Elemen pratinjau surat (#surat-preview-paper) tidak ditemukan.');
-  }
+export interface ExportPdfOptions {
+  /** Keep each source element strictly on 1 A4 page (scales proportionally if slightly taller than 297mm). */
+  fitEachElementToSinglePage?: boolean;
+}
 
-  const sourcePages = Array.from(
-    previewRoot.querySelectorAll<HTMLElement>('.surat-a4')
-  );
+/**
+ * Renders an array of A4-sized DOM elements into an isolated light-mode A4 portrait PDF
+ * with pure white background and crisp black borders/text regardless of UI theme or zoom.
+ */
+export async function exportA4ElementsToPdf(
+  sourcePages: HTMLElement[],
+  fileName: string,
+  options?: ExportPdfOptions
+): Promise<void> {
   if (sourcePages.length === 0) {
     throw new Error('Halaman pratinjau A4 belum siap untuk diekspor ke PDF.');
   }
@@ -105,6 +106,8 @@ export async function exportSuratTugasPdf(data: SuratTugasData): Promise<void> {
 
     for (const sourcePage of sourcePages) {
       const pageClone = sourcePage.cloneNode(true) as HTMLElement;
+      pageClone.classList.remove('hidden', 'shadow-lg', 'border-slate-300');
+      pageClone.style.display = 'block';
       pageClone.style.width = `${A4_WIDTH_MM}mm`;
       pageClone.style.minHeight = `${A4_HEIGHT_MM}mm`;
       pageClone.style.margin = '0';
@@ -138,16 +141,25 @@ export async function exportSuratTugasPdf(data: SuratTugasData): Promise<void> {
 
       const totalHeightMm = (canvas.height * A4_WIDTH_MM) / canvas.width;
 
-      // Single A4 page (allow minor 1.5mm subpixel tolerance so no accidental blank trailing page)
-      if (totalHeightMm <= A4_HEIGHT_MM + 1.5) {
+      if (
+        totalHeightMm <= A4_HEIGHT_MM + 1.5 ||
+        options?.fitEachElementToSinglePage
+      ) {
         if (pdfPageAdded) pdf.addPage('a4', 'portrait');
+        const renderHeightMm = Math.min(totalHeightMm, A4_HEIGHT_MM);
+        const renderWidthMm =
+          totalHeightMm > A4_HEIGHT_MM
+            ? (A4_WIDTH_MM * A4_HEIGHT_MM) / totalHeightMm
+            : A4_WIDTH_MM;
+        const offsetXMm = (A4_WIDTH_MM - renderWidthMm) / 2;
+
         pdf.addImage(
           canvas.toDataURL('image/png'),
           'PNG',
+          offsetXMm,
           0,
-          0,
-          A4_WIDTH_MM,
-          Math.min(totalHeightMm, A4_HEIGHT_MM),
+          renderWidthMm,
+          renderHeightMm,
           undefined,
           'FAST'
         );
@@ -184,9 +196,25 @@ export async function exportSuratTugasPdf(data: SuratTugasData): Promise<void> {
       }
     }
 
-    const fileName = `${buildSuratFileBaseName(data)}.pdf`;
     pdf.save(fileName);
   } finally {
     host.remove();
   }
+}
+
+/**
+ * Exports `#surat-preview-paper` (all `.surat-a4` pages) into a crisp A4 portrait PDF
+ * with pure white paper background and sharp black text regardless of active UI theme or zoom.
+ */
+export async function exportSuratTugasPdf(data: SuratTugasData): Promise<void> {
+  const previewRoot = document.getElementById('surat-preview-paper');
+  if (!previewRoot) {
+    throw new Error('Elemen pratinjau surat (#surat-preview-paper) tidak ditemukan.');
+  }
+
+  const sourcePages = Array.from(
+    previewRoot.querySelectorAll<HTMLElement>('.surat-a4')
+  );
+  const fileName = `${buildSuratFileBaseName(data)}.pdf`;
+  await exportA4ElementsToPdf(sourcePages, fileName);
 }

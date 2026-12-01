@@ -1,34 +1,34 @@
-import React, { useId, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertCircle,
   Briefcase,
   Check,
-  ChevronDown,
   Download,
   Eye,
-  FileSpreadsheet,
   FileText,
   Loader2,
   Printer,
   Sparkles,
-  Users,
   X,
 } from 'lucide-react';
 import { useViewport } from '../contexts/ViewportContext';
 import {
   createInitialSpdData,
+  formatPpkNameOnly,
   Pegawai,
   SPD_PPK_PRESETS,
   SpdFormData,
-  SpdFormatMode,
   SuratTugasData,
 } from '../types/surat';
 import {
   computeDaysDifference,
-  formatTanggalIndo,
-  terbilangHari,
+  formatTanggalSpdIndo,
 } from '../utils/dateFormat';
-import { exportSpdDocx, exportSpdPdf } from '../utils/exportSpd';
+import {
+  exportSpdDocx,
+  exportSpdPdf,
+  formatKeteranganLain,
+  formatPembebananAkun,
+} from '../utils/exportSpd';
 
 interface SpdGeneratorModalProps {
   isOpen: boolean;
@@ -37,6 +37,427 @@ interface SpdGeneratorModalProps {
   onAutoSyncSpd?: (spd: SpdFormData) => Promise<void>;
   showToast: (msg: string) => void;
 }
+
+interface SpdPagePairProps {
+  formData: SpdFormData;
+  pegawaiTarget: Pegawai;
+  followers: Pegawai[];
+  isExportHost?: boolean;
+}
+
+const SpdPagePair: React.FC<SpdPagePairProps> = ({
+  formData,
+  pegawaiTarget,
+  followers,
+  isExportHost = false,
+}) => {
+  const ppkName = formatPpkNameOnly(formData.ppkNama) || '-';
+  const jumlahHari = computeDaysDifference(
+    formData.tanggalBerangkat,
+    formData.tanggalKembali
+  );
+  const tglBerangkatIndo = formatTanggalSpdIndo(formData.tanggalBerangkat);
+  const tglKembaliIndo = formatTanggalSpdIndo(formData.tanggalKembali);
+  const tglSpdIndo = formatTanggalSpdIndo(formData.tanggalSpd);
+  const formattedAkun = formatPembebananAkun(formData.pembebananAnggaranAkun);
+  const cleanKeterangan = formatKeteranganLain(formData.keteranganLain);
+  const tempatBerangkat = formData.tempatBerangkat || 'Jember';
+
+  const pageClass = isExportHost
+    ? 'spd-page-a4 bg-white text-black px-[14mm] py-[11mm] w-[210mm] min-h-[297mm] text-[10pt] leading-[1.28]'
+    : 'spd-page-a4 bg-white text-black px-8 py-6 sm:px-10 sm:py-7 shadow-lg border border-slate-300 text-[9.5pt] leading-[1.28] min-h-[1040px]';
+
+  const serifStyle: React.CSSProperties = {
+    fontFamily: '"Times New Roman", Times, serif',
+  };
+
+  return (
+    <>
+      {/* ========================================================= */}
+      {/* HALAMAN 1 (MUKA): SURAT PERJALANAN DINAS (SPD)            */}
+      {/* ========================================================= */}
+      <div className={pageClass} style={serifStyle}>
+        {/* TOP HEADER (TABEL TANPA GARIS) */}
+        <div className="grid grid-cols-[1.25fr_1fr] gap-4 pb-2">
+          <div className="text-[9.5pt] font-bold leading-snug">
+            <div>KEMENTERIAN NEGARA / LEMBAGA :</div>
+            <div>KANTOR KEMENTERIAN AGAMA KABUPATEN JEMBER</div>
+          </div>
+          <table className="w-full text-[9.5pt] leading-snug border-collapse">
+            <tbody>
+              <tr>
+                <td className="w-[74px] align-top">Lembar Ke</td>
+                <td className="w-3 text-center align-top">:</td>
+                <td className="align-top" />
+              </tr>
+              <tr>
+                <td className="align-top">Kode No</td>
+                <td className="text-center align-top">:</td>
+                <td className="align-top" />
+              </tr>
+              <tr>
+                <td className="align-top">Nomor</td>
+                <td className="text-center align-top">:</td>
+                <td className="font-semibold align-top">
+                  {formData.nomorSpd || ''}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        {/* JUDUL TENGAH */}
+        <div className="text-center font-bold text-[11.5pt] mt-2 mb-3 tracking-wide">
+          SURAT PERJALANAN DINAS (SPD)
+        </div>
+
+        {/* TABEL UTAMA BERBINGKAI RESMI (10 POIN) */}
+        <table className="w-full border-collapse border border-black text-[9.5pt] leading-[1.24]">
+          <colgroup>
+            <col style={{ width: '5%' }} />
+            <col style={{ width: '41%' }} />
+            <col style={{ width: '27%' }} />
+            <col style={{ width: '27%' }} />
+          </colgroup>
+          <tbody>
+            {/* 1 */}
+            <tr>
+              <td className="border border-black px-1.5 py-1 text-center align-top">
+                1
+              </td>
+              <td className="border border-black px-2 py-1 align-top">
+                Pejabat Pembuat Komitmen
+              </td>
+              <td colSpan={2} className="border border-black px-2 py-1 align-top">
+                {ppkName}
+              </td>
+            </tr>
+
+            {/* 2 */}
+            <tr>
+              <td className="border border-black px-1.5 py-1 text-center align-top">
+                2
+              </td>
+              <td className="border border-black px-2 py-1 align-top">
+                Nama/NIP Pegawai yang melaksanakan perjalanan dinas
+              </td>
+              <td colSpan={2} className="border border-black px-2 py-1 align-top">
+                <div className="font-bold">{pegawaiTarget.nama || '-'}</div>
+                <div>/ {pegawaiTarget.nip || '-'}</div>
+              </td>
+            </tr>
+
+            {/* 3a & 3b */}
+            <tr>
+              <td
+                rowSpan={2}
+                className="border border-black px-1.5 py-1 text-center align-top"
+              >
+                3
+              </td>
+              <td className="border border-black px-2 py-1 align-top">
+                a. Jabatan/Instansi
+              </td>
+              <td colSpan={2} className="border border-black px-2 py-1 align-top">
+                {pegawaiTarget.jabatan || '-'}
+              </td>
+            </tr>
+            <tr>
+              <td className="border border-black px-2 py-1 align-top">
+                b. Tingkat Biaya Perjalanan Dinas
+              </td>
+              <td colSpan={2} className="border border-black px-2 py-1 align-top">
+                {formData.tingkatBiaya || 'Tingkat C'}
+              </td>
+            </tr>
+
+            {/* 4 */}
+            <tr>
+              <td className="border border-black px-1.5 py-1 text-center align-top">
+                4
+              </td>
+              <td className="border border-black px-2 py-1 align-top">
+                Maksud Perjalanan Dinas
+              </td>
+              <td
+                colSpan={2}
+                className="border border-black px-2 py-1 align-top text-justify"
+              >
+                {formData.maksudPerjalanan || '-'}
+              </td>
+            </tr>
+
+            {/* 5 */}
+            <tr>
+              <td className="border border-black px-1.5 py-1 text-center align-top">
+                5
+              </td>
+              <td className="border border-black px-2 py-1 align-top">
+                Alat angkutan yang dipergunakan
+              </td>
+              <td colSpan={2} className="border border-black px-2 py-1 align-top">
+                {formData.alatAngkutan || 'Kendaraan Umum /Darat'}
+              </td>
+            </tr>
+
+            {/* 6a & 6b */}
+            <tr>
+              <td
+                rowSpan={2}
+                className="border border-black px-1.5 py-1 text-center align-top"
+              >
+                6
+              </td>
+              <td className="border border-black px-2 py-1 align-top">
+                a. Tempat berangkat
+              </td>
+              <td colSpan={2} className="border border-black px-2 py-1 align-top">
+                {tempatBerangkat}
+              </td>
+            </tr>
+            <tr>
+              <td className="border border-black px-2 py-1 align-top">
+                b. Tempat tujuan
+              </td>
+              <td colSpan={2} className="border border-black px-2 py-1 align-top">
+                {formData.kotaTujuan || '-'}
+              </td>
+            </tr>
+
+            {/* 7a, 7b, 7c */}
+            <tr>
+              <td
+                rowSpan={3}
+                className="border border-black px-1.5 py-1 text-center align-top"
+              >
+                7
+              </td>
+              <td className="border border-black px-2 py-1 align-top">
+                a. Lamanya Perjalanan Dinas
+              </td>
+              <td colSpan={2} className="border border-black px-2 py-1 align-top">
+                {jumlahHari} Hari
+              </td>
+            </tr>
+            <tr>
+              <td className="border border-black px-2 py-1 align-top">
+                b. Tanggal berangkat
+              </td>
+              <td colSpan={2} className="border border-black px-2 py-1 align-top">
+                {tglBerangkatIndo}
+              </td>
+            </tr>
+            <tr>
+              <td className="border border-black px-2 py-1 align-top">
+                c. Tanggal harus kembali/tiba di tempat baru*)
+              </td>
+              <td colSpan={2} className="border border-black px-2 py-1 align-top">
+                {tglKembaliIndo}
+              </td>
+            </tr>
+
+            {/* 8. Pengikut (3 Kolom: Pengikut : Nama | Tanggal Lahir | Keterangan) */}
+            <tr>
+              <td
+                rowSpan={2}
+                className="border border-black px-1.5 py-1 text-center align-top"
+              >
+                8
+              </td>
+              <td className="border border-black px-2 py-1 align-top">
+                Pengikut : Nama
+              </td>
+              <td className="border border-black px-2 py-1 text-center align-top">
+                Tanggal Lahir
+              </td>
+              <td className="border border-black px-2 py-1 text-center align-top">
+                Keterangan
+              </td>
+            </tr>
+            <tr>
+              <td className="border border-black px-2 py-1.5 align-top">
+                {followers.length > 0 ? (
+                  <div className="space-y-0.5">
+                    {followers.map((f, idx) => (
+                      <div key={f.id || idx}>
+                        {f.nama || '-'}&nbsp;&nbsp;/{f.nip || '-'}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="min-h-[30px]" />
+                )}
+              </td>
+              <td className="border border-black px-2 py-1.5 align-top" />
+              <td className="border border-black px-2 py-1.5 align-top" />
+            </tr>
+
+            {/* 9. Pembebanan Anggaran */}
+            <tr>
+              <td
+                rowSpan={3}
+                className="border border-black px-1.5 py-1 text-center align-top"
+              >
+                9
+              </td>
+              <td className="border border-black px-2 py-1 align-top">
+                Pembebanan Anggaran
+              </td>
+              <td colSpan={2} className="border border-black px-2 py-1 align-top" />
+            </tr>
+            <tr>
+              <td className="border border-black px-2 py-1 align-top">
+                a. Instansi
+              </td>
+              <td colSpan={2} className="border border-black px-2 py-1 align-top">
+                {formData.pembebananAnggaranInstansi ||
+                  'a. Kantor Kementerian Agama Kab. Jember'}
+              </td>
+            </tr>
+            <tr>
+              <td className="border border-black px-2 py-1 align-top">
+                b. Akun
+              </td>
+              <td colSpan={2} className="border border-black px-2 py-1 align-top">
+                {formattedAkun}
+              </td>
+            </tr>
+
+            {/* 10. Keterangan lain-lain */}
+            <tr>
+              <td className="border border-black px-1.5 py-1 text-center align-top">
+                10
+              </td>
+              <td className="border border-black px-2 py-1 align-top">
+                Keterangan lain-lain
+              </td>
+              <td colSpan={2} className="border border-black px-2 py-1 align-top">
+                {cleanKeterangan}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        {/* BLOK TTD HALAMAN 1 */}
+        <div className="grid grid-cols-[1.08fr_1fr] gap-4 mt-4 text-[9.5pt] leading-[1.3]">
+          <div>Coret yang tidak perlu</div>
+          <div>
+            <div>Dikeluarkan di {formData.tempatDikeluarkan || 'Jember'}</div>
+            <div>Tanggal, {tglSpdIndo}</div>
+            <div>Pejabat Pembuat Komitmen</div>
+            <div className="min-h-[46pt]" />
+            <div className="font-bold">{ppkName}</div>
+          </div>
+        </div>
+      </div>
+
+      {/* ========================================================= */}
+      {/* HALAMAN 2 (BELAKANG - TANPA JUDUL VISUM)                  */}
+      {/* ========================================================= */}
+      <div
+        className={pageClass}
+        style={{ ...serifStyle, pageBreakBefore: 'always' }}
+      >
+        <table className="w-full border-collapse border border-black text-[9.2pt] leading-[1.22]">
+          <colgroup>
+            <col style={{ width: '50%' }} />
+            <col style={{ width: '50%' }} />
+          </colgroup>
+          <tbody>
+            {/* BLOK I */}
+            <tr>
+              <td className="border border-black px-2.5 py-1.5 align-top" />
+              <td className="border border-black px-2.5 py-1.5 align-top">
+                <div>I. Berangkat dari : {tempatBerangkat}</div>
+                <div className="pl-3.5 text-[8.8pt]">(Tempat Kedudukan)</div>
+                <div className="pl-3.5">
+                  Ke : {formData.tujuanLengkap || formData.kotaTujuan || ''}
+                </div>
+                <div className="pl-3.5">
+                  Pada Tanggal : {tglBerangkatIndo}
+                </div>
+                <div className="pl-3.5">Kepala Kantor Kementerian Agama</div>
+                <div className="pl-3.5">Kabupaten Jember</div>
+                <div className="h-[34pt]" />
+                <div className="pl-3.5 font-bold">
+                  {formData.namaKepalaKantor || 'Dr. SANTOSO, S.Ag, M.Pd.'}
+                </div>
+              </td>
+            </tr>
+
+            {/* BLOK II, III, IV, V (KOSONG UNTUK STEMPEL INSTANSI TUJUAN) */}
+            {(['II', 'III', 'IV', 'V'] as const).map((roman) => (
+              <tr key={roman}>
+                <td className="border border-black px-2.5 py-1.5 align-top">
+                  <div>{roman}. Tiba di :</div>
+                  <div className="pl-4">Pada Tanggal :</div>
+                  <div className="pl-4">Kepala</div>
+                  <div className="h-[28pt]" />
+                  <div className="pl-4">
+                    (........................................................................)
+                  </div>
+                </td>
+                <td className="border border-black px-2.5 py-1.5 align-top">
+                  <div>Berangkat dari :</div>
+                  <div>Ke :</div>
+                  <div>Pada Tanggal :</div>
+                  <div>Kepala</div>
+                  <div className="h-[24pt]" />
+                  <div>
+                    (........................................................................)
+                  </div>
+                </td>
+              </tr>
+            ))}
+
+            {/* BLOK VI (PENGESAHAN KEMBALI OLEH PPK - HANYA NAMA TANPA NIP) */}
+            <tr>
+              <td className="border border-black px-2.5 py-1.5 align-top">
+                <div>VI. Tiba di :</div>
+                <div className="pl-5 text-[8.8pt]">(Tempat Kedudukan)</div>
+                <div className="pl-5">Pada Tanggal :</div>
+                <div className="pl-5">Pejabat Pembuat Komitmen</div>
+                <div className="h-[34pt]" />
+                <div className="pl-5 font-bold">{ppkName}</div>
+              </td>
+              <td className="border border-black px-2.5 py-1.5 align-top">
+                <div className="text-[8.8pt] text-justify leading-[1.2]">
+                  Telah diperiksa dengan keterangan bahwa perjalanan tersebut
+                  atas perintahnya dan semata-mata untuk kepentingan jabatan
+                  dalam waktu yang sesingkat-singkatnya.
+                </div>
+                <div className="mt-1">Pejabat Pembuat Komitmen</div>
+                <div className="h-[30pt]" />
+                <div className="font-bold">{ppkName}</div>
+              </td>
+            </tr>
+
+            {/* BLOK VII */}
+            <tr>
+              <td colSpan={2} className="border border-black px-2.5 py-1.5 align-top">
+                <div>VII. Catatan Lain-lain</div>
+              </td>
+            </tr>
+
+            {/* BLOK VIII */}
+            <tr>
+              <td colSpan={2} className="border border-black px-2.5 py-1.5 align-top">
+                <div className="font-bold">VIII. PERHATIAN</div>
+                <div className="text-[8.6pt] text-justify leading-[1.22] mt-0.5">
+                  PPK yang menerbitkan SPD, pegawai yang melakukan perjalanan
+                  dinas, para pejabat yang mengesahkan tanggal berangkat/tiba,
+                  serta bendahara pengeluaran bertanggungjawab berdasarkan
+                  peraturan-peraturan Keuangan Negara apabila Negara menderita
+                  rugi akibat kesalahan, kelalaian, dan kealpaannya.
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+};
 
 export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
   isOpen,
@@ -55,10 +476,15 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
   const [exportType, setExportType] = useState<'docx' | 'pdf' | null>(null);
 
   const printContainerRef = useRef<HTMLDivElement | null>(null);
+  const pdfExportHostRef = useRef<HTMLDivElement | null>(null);
 
-  // Sync state if source surat changes when modal opens
+  // Reset form when opening for a different Surat Tugas
   const suratId = surat.id;
   const initialData = useMemo(() => createInitialSpdData(surat), [suratId]);
+  useEffect(() => {
+    setFormData(initialData);
+    setPreviewPegawaiIndex(0);
+  }, [initialData]);
 
   if (!isOpen) return null;
 
@@ -67,6 +493,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
       setFormData((prev) => ({
         ...prev,
         ppkMode: 'manual',
+        ppkNip: '',
       }));
     } else {
       const preset = SPD_PPK_PRESETS.find((p) => p.id === presetId);
@@ -75,15 +502,19 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
           ...prev,
           ppkMode: preset.id,
           ppkNama: preset.nama,
-          ppkNip: preset.nip,
+          ppkNip: '',
         }));
       }
     }
   };
 
-  const handleDateChange = (field: 'tanggalBerangkat' | 'tanggalKembali', val: string) => {
+  const handleDateChange = (
+    field: 'tanggalBerangkat' | 'tanggalKembali',
+    val: string
+  ) => {
     setFormData((prev) => {
-      const tBerangkat = field === 'tanggalBerangkat' ? val : prev.tanggalBerangkat;
+      const tBerangkat =
+        field === 'tanggalBerangkat' ? val : prev.tanggalBerangkat;
       const tKembali =
         field === 'tanggalKembali'
           ? val < tBerangkat
@@ -134,13 +565,16 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
   };
 
   const handleDownloadPdf = async () => {
-    if (isExporting || !printContainerRef.current) return;
+    const targetContainer = pdfExportHostRef.current || printContainerRef.current;
+    if (isExporting || !targetContainer) return;
     setIsExporting(true);
     setExportType('pdf');
     try {
-      const leaderName =
-        formData.pegawaiList[0]?.nama || 'Pegawai';
-      const cleanLeader = leaderName.replace(/[^a-zA-Z0-9_\s-]/g, '').trim().replace(/\s+/g, '_');
+      const leaderName = formData.pegawaiList[0]?.nama || 'Pegawai';
+      const cleanLeader = leaderName
+        .replace(/[^a-zA-Z0-9_\s-]/g, '')
+        .trim()
+        .replace(/\s+/g, '_');
       const suffix =
         formData.formatMode === 'gabung' && formData.pegawaiList.length > 1
           ? '_DKK'
@@ -149,7 +583,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
             : '';
       const pdfFileName = `SPD_${cleanLeader}${suffix}_(${formData.tanggalBerangkat}).pdf`;
 
-      await exportSpdPdf(printContainerRef.current, pdfFileName);
+      await exportSpdPdf(targetContainer, pdfFileName);
 
       // Background auto-sync to Sheets
       if (onAutoSyncSpd) {
@@ -181,6 +615,16 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
   const previewFollowers =
     formData.formatMode === 'gabung' ? effectivePegawaiList.slice(1) : [];
 
+  const exportTargets =
+    formData.formatMode === 'per_file'
+      ? effectivePegawaiList
+      : [effectivePegawaiList[0]];
+
+  const jumlahHariDisplay = computeDaysDifference(
+    formData.tanggalBerangkat,
+    formData.tanggalKembali
+  );
+
   return (
     <div
       className={`fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 no-print ${
@@ -206,7 +650,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
                 Generator Surat Perjalanan Dinas (SPD)
               </h2>
               <p className="text-[11px] st-text-muted truncate">
-                Terintegrasi otomatis dari Surat Tugas · 2 Halaman Resmi (Muka + Visum Belakang)
+                Terintegrasi otomatis dari Surat Tugas · Format 2 Halaman Resmi
               </p>
             </div>
           </div>
@@ -250,7 +694,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
         </div>
 
         {/* MODAL MAIN BODY (SPLIT 2 COLUMNS ON DESKTOP) */}
-        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[480px_1fr] overflow-hidden">
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[440px_1fr] overflow-hidden">
           {/* LEFT COLUMN: FORM CONTROLS */}
           <div
             className={`overflow-y-auto p-4 sm:p-5 space-y-4 border-r st-border ${
@@ -309,11 +753,16 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
               </div>
             </div>
 
-            {/* 2. PILIHAN PEJABAT PEMBUAT KOMITMEN (PPK) */}
+            {/* 2. PILIHAN PEJABAT PEMBUAT KOMITMEN (PPK) - HANYA NAMA SAJA */}
             <div className="p-3.5 st-surface-muted border st-border rounded-xl space-y-2.5">
-              <label className="block text-xs font-bold st-text-primary">
-                2. Pejabat Pembuat Komitmen (PPK)
-              </label>
+              <div>
+                <label className="block text-xs font-bold st-text-primary">
+                  2. Pejabat Pembuat Komitmen (PPK)
+                </label>
+                <p className="text-[10.5px] st-text-muted mt-0.5">
+                  Dicetak hanya nama saja tanpa NIP dan tanpa gelar.
+                </p>
+              </div>
               <div className="space-y-1.5">
                 {SPD_PPK_PRESETS.map((preset) => (
                   <label
@@ -333,8 +782,8 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
                     />
                     <div className="min-w-0">
                       <div>{preset.nama}</div>
-                      <div className="text-[10.5px] font-normal opacity-80 font-mono-tabular">
-                        NIP. {preset.nip} · {preset.keterangan}
+                      <div className="text-[10.5px] font-normal opacity-80">
+                        {preset.keterangan}
                       </div>
                     </div>
                   </label>
@@ -359,41 +808,23 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
               </div>
 
               {formData.ppkMode === 'manual' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t st-border">
-                  <div>
-                    <label className="block text-[11px] font-medium st-text-secondary mb-1">
-                      Nama Lengkap PPK &amp; Gelar
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.ppkNama}
-                      onChange={(e) =>
-                        setFormData((prev) => ({
-                          ...prev,
-                          ppkNama: e.target.value,
-                        }))
-                      }
-                      placeholder="Contoh: Drs. H. Ahmad Fauzi, M.Pd.I"
-                      className="w-full px-2.5 py-1.5 text-xs st-input border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 focus:border-[#0B5D3B]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-medium st-text-secondary mb-1">
-                      NIP PPK (Opsional)
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.ppkNip}
-                      onChange={(e) =>
-                        setFormData((prev) => ({
-                          ...prev,
-                          ppkNip: e.target.value,
-                        }))
-                      }
-                      placeholder="197205121998031002"
-                      className="w-full px-2.5 py-1.5 text-xs font-mono-tabular st-input border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 focus:border-[#0B5D3B]"
-                    />
-                  </div>
+                <div className="pt-1 border-t st-border">
+                  <label className="block text-[11px] font-medium st-text-secondary mb-1">
+                    Nama PPK (Hanya Nama, Tanpa NIP &amp; Tanpa Gelar)
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.ppkNama}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        ppkNama: e.target.value,
+                        ppkNip: '',
+                      }))
+                    }
+                    placeholder="Contoh: Ahmad Fauzi"
+                    className="w-full px-2.5 py-1.5 text-xs st-input border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 focus:border-[#0B5D3B]"
+                  />
                 </div>
               )}
             </div>
@@ -424,7 +855,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
                 </div>
                 <div>
                   <label className="block text-[11px] font-medium st-text-secondary mb-1">
-                    Tingkat Biaya
+                    Tingkat Biaya (Poin 3b)
                   </label>
                   <input
                     type="text"
@@ -507,13 +938,13 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
                         kotaTujuan: e.target.value,
                       }))
                     }
-                    placeholder="Contoh: di Probolinggo"
+                    placeholder="Contoh: di Surabaya"
                     className="w-full px-2.5 py-1.5 text-xs st-input border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 focus:border-[#0B5D3B]"
                   />
                 </div>
                 <div>
                   <label className="block text-[11px] font-medium st-text-secondary mb-1">
-                    Tujuan Lengkap (Blok I Belakang)
+                    Tujuan Lengkap (Blok I Halaman 2)
                   </label>
                   <input
                     type="text"
@@ -524,7 +955,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
                         tujuanLengkap: e.target.value,
                       }))
                     }
-                    placeholder="Contoh: di Kantor Kementerian Agama Kabupaten Probolinggo"
+                    placeholder="Contoh: di Gedung Arsip Universitas Airlangga Surabaya"
                     className="w-full px-2.5 py-1.5 text-xs st-input border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 focus:border-[#0B5D3B]"
                   />
                 </div>
@@ -562,13 +993,8 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
                   <label className="block text-[11px] font-medium st-text-secondary mb-1">
                     Lama Hari (Poin 7a)
                   </label>
-                  <div className="px-2 py-1.5 text-xs font-medium st-surface-muted border st-border rounded-lg">
-                    {terbilangHari(
-                      computeDaysDifference(
-                        formData.tanggalBerangkat,
-                        formData.tanggalKembali
-                      )
-                    )}
+                  <div className="px-2.5 py-1.5 text-xs font-medium st-surface-muted border st-border rounded-lg">
+                    {jumlahHariDisplay} Hari
                   </div>
                 </div>
               </div>
@@ -603,10 +1029,28 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
                         pembebananAnggaranAkun: e.target.value,
                       }))
                     }
-                    placeholder="Contoh: b. 524111"
+                    placeholder="Kosongkan atau isi kode MAK"
                     className="w-full px-2.5 py-1.5 text-xs st-input border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 focus:border-[#0B5D3B]"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium st-text-secondary mb-1">
+                  Keterangan Lain-lain (Poin 10, Opsional)
+                </label>
+                <input
+                  type="text"
+                  value={formData.keteranganLain}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      keteranganLain: e.target.value,
+                    }))
+                  }
+                  placeholder="Biarkan kosong jika tidak ada"
+                  className="w-full px-2.5 py-1.5 text-xs st-input border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 focus:border-[#0B5D3B]"
+                />
               </div>
             </div>
           </div>
@@ -657,433 +1101,33 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
                 id="spd-print-container"
                 className="w-full max-w-[794px] space-y-6"
               >
-                {/* RENDER ALL PAGES FOR PDF EXPORT */}
-                {(formData.formatMode === 'per_file' && isExporting
-                  ? effectivePegawaiList
-                  : [previewCurrentPegawai]
-                ).map((pegawaiTarget, pIdx) => {
-                  const followers =
-                    formData.formatMode === 'gabung' ? previewFollowers : [];
-                  return (
-                    <React.Fragment key={pegawaiTarget.id || pIdx}>
-                      {/* ========================================================= */}
-                      {/* HALAMAN 1 (MUKA): SURAT PERJALANAN DINAS (SPD)            */}
-                      {/* ========================================================= */}
-                      <div className="spd-page-a4 bg-white text-black p-8 sm:p-10 shadow-lg border border-slate-300 text-[10pt] leading-[1.35] font-sans min-h-[1050px] flex flex-col justify-between">
-                        <div>
-                          {/* TOP HEADER */}
-                          <div className="grid grid-cols-[1.4fr_1fr] gap-4 pb-3">
-                            <div>
-                              <div className="text-[9pt] font-bold tracking-tight">
-                                KEMENTERIAN NEGARA / LEMBAGA :
-                              </div>
-                              <div className="text-[9.5pt] font-bold tracking-tight">
-                                KANTOR KEMENTERIAN AGAMA KABUPATEN JEMBER
-                              </div>
-                            </div>
-                            <table className="w-full text-[9pt]">
-                              <tbody>
-                                <tr>
-                                  <td className="w-20">Lembar Ke</td>
-                                  <td className="w-3 text-center">:</td>
-                                  <td>-</td>
-                                </tr>
-                                <tr>
-                                  <td>Kode No</td>
-                                  <td className="text-center">:</td>
-                                  <td>-</td>
-                                </tr>
-                                <tr>
-                                  <td>Nomor</td>
-                                  <td className="text-center">:</td>
-                                  <td className="font-semibold font-mono-tabular">
-                                    {formData.nomorSpd || '-'}
-                                  </td>
-                                </tr>
-                              </tbody>
-                            </table>
-                          </div>
-
-                          {/* JUDUL */}
-                          <div className="text-center font-bold text-[12pt] mt-3 mb-4 tracking-wide border-t border-black pt-2">
-                            SURAT PERJALANAN DINAS (SPD)
-                          </div>
-
-                          {/* TABEL 10 POIN */}
-                          <table className="w-full border-collapse border border-black text-[9.5pt]">
-                            <tbody>
-                              <tr>
-                                <td className="border border-black px-2 py-1 w-7 text-center align-top">
-                                  1
-                                </td>
-                                <td className="border border-black px-2.5 py-1 w-64 align-top">
-                                  Pejabat Pembuat Komitmen
-                                </td>
-                                <td className="border border-black px-2.5 py-1 align-top">
-                                  {formData.ppkNama || '-'}
-                                </td>
-                              </tr>
-                              <tr>
-                                <td className="border border-black px-2 py-1 text-center align-top">
-                                  2
-                                </td>
-                                <td className="border border-black px-2.5 py-1 align-top">
-                                  Nama / NIP Pegawai yang melaksanakan perjalanan dinas
-                                </td>
-                                <td className="border border-black px-2.5 py-1 align-top">
-                                  <div className="font-bold">
-                                    {pegawaiTarget.nama || '-'}
-                                  </div>
-                                  <div className="font-mono-tabular text-[9pt]">
-                                    NIP. {pegawaiTarget.nip || '-'}
-                                  </div>
-                                </td>
-                              </tr>
-                              <tr>
-                                <td className="border border-black px-2 py-1 text-center align-top">
-                                  3
-                                </td>
-                                <td className="border border-black px-2.5 py-1 align-top">
-                                  <div>a. Pangkat dan Golongan</div>
-                                  <div>b. Jabatan / Instansi</div>
-                                  <div>c. Tingkat Biaya Perjalanan Dinas</div>
-                                </td>
-                                <td className="border border-black px-2.5 py-1 align-top">
-                                  <div>a. {pegawaiTarget.pangkatGolongan || '-'}</div>
-                                  <div>b. {pegawaiTarget.jabatan || '-'}</div>
-                                  <div>c. {formData.tingkatBiaya || 'Tingkat C'}</div>
-                                </td>
-                              </tr>
-                              <tr>
-                                <td className="border border-black px-2 py-1 text-center align-top">
-                                  4
-                                </td>
-                                <td className="border border-black px-2.5 py-1 align-top">
-                                  Maksud Perjalanan Dinas
-                                </td>
-                                <td className="border border-black px-2.5 py-1 align-top text-justify">
-                                  {formData.maksudPerjalanan || '-'}
-                                </td>
-                              </tr>
-                              <tr>
-                                <td className="border border-black px-2 py-1 text-center align-top">
-                                  5
-                                </td>
-                                <td className="border border-black px-2.5 py-1 align-top">
-                                  Alat angkut yang dipergunakan
-                                </td>
-                                <td className="border border-black px-2.5 py-1 align-top">
-                                  {formData.alatAngkutan || 'Kendaraan Umum / Darat'}
-                                </td>
-                              </tr>
-                              <tr>
-                                <td className="border border-black px-2 py-1 text-center align-top">
-                                  6
-                                </td>
-                                <td className="border border-black px-2.5 py-1 align-top">
-                                  <div>a. Tempat berangkat</div>
-                                  <div>b. Tempat tujuan</div>
-                                </td>
-                                <td className="border border-black px-2.5 py-1 align-top">
-                                  <div>a. {formData.tempatBerangkat || 'JEMBER'}</div>
-                                  <div>b. {formData.kotaTujuan || '-'}</div>
-                                </td>
-                              </tr>
-                              <tr>
-                                <td className="border border-black px-2 py-1 text-center align-top">
-                                  7
-                                </td>
-                                <td className="border border-black px-2.5 py-1 align-top">
-                                  <div>a. Lamanya Perjalanan Dinas</div>
-                                  <div>b. Tanggal berangkat</div>
-                                  <div>c. Tanggal harus kembali/tiba di tempat baru *)</div>
-                                </td>
-                                <td className="border border-black px-2.5 py-1 align-top">
-                                  <div>
-                                    a.{' '}
-                                    {terbilangHari(
-                                      computeDaysDifference(
-                                        formData.tanggalBerangkat,
-                                        formData.tanggalKembali
-                                      )
-                                    )}
-                                  </div>
-                                  <div>b. {formatTanggalIndo(formData.tanggalBerangkat)}</div>
-                                  <div>c. {formatTanggalIndo(formData.tanggalKembali)}</div>
-                                </td>
-                              </tr>
-                              <tr>
-                                <td className="border border-black px-2 py-1 text-center align-top">
-                                  8
-                                </td>
-                                <td className="border border-black px-2.5 py-1 align-top">
-                                  Pengikut : Nama
-                                </td>
-                                <td className="border border-black px-1 py-1 align-top">
-                                  <table className="w-full border-collapse border border-black text-[8.5pt]">
-                                    <thead>
-                                      <tr>
-                                        <th className="border border-black px-1 py-0.5 text-center w-6">
-                                          No
-                                        </th>
-                                        <th className="border border-black px-1 py-0.5 text-center">
-                                          Nama
-                                        </th>
-                                        <th className="border border-black px-1 py-0.5 text-center w-24">
-                                          Tanggal Lahir
-                                        </th>
-                                        <th className="border border-black px-1 py-0.5 text-center w-24">
-                                          Keterangan
-                                        </th>
-                                      </tr>
-                                    </thead>
-                                    <tbody>
-                                      {followers.length > 0 ? (
-                                        followers.map((f, i) => (
-                                          <tr key={f.id || i}>
-                                            <td className="border border-black px-1 py-0.5 text-center">
-                                              {i + 1}
-                                            </td>
-                                            <td className="border border-black px-1 py-0.5">
-                                              <div className="font-semibold">{f.nama}</div>
-                                              <div className="text-[8pt] text-slate-600">/{f.nip}</div>
-                                            </td>
-                                            <td className="border border-black px-1 py-0.5 text-center">-</td>
-                                            <td className="border border-black px-1 py-0.5 text-center">-</td>
-                                          </tr>
-                                        ))
-                                      ) : (
-                                        [1, 2, 3].map((num) => (
-                                          <tr key={num}>
-                                            <td className="border border-black px-1 py-0.5 text-center">
-                                              {num}
-                                            </td>
-                                            <td className="border border-black px-1 py-0.5 text-center">-</td>
-                                            <td className="border border-black px-1 py-0.5 text-center">-</td>
-                                            <td className="border border-black px-1 py-0.5 text-center">-</td>
-                                          </tr>
-                                        ))
-                                      )}
-                                    </tbody>
-                                  </table>
-                                </td>
-                              </tr>
-                              <tr>
-                                <td className="border border-black px-2 py-1 text-center align-top">
-                                  9
-                                </td>
-                                <td className="border border-black px-2.5 py-1 align-top">
-                                  <div>Pembebanan Anggaran</div>
-                                  <div>a. Instansi</div>
-                                  <div>b. Akun</div>
-                                </td>
-                                <td className="border border-black px-2.5 py-1 align-top">
-                                  <div className="h-4" />
-                                  <div>{formData.pembebananAnggaranInstansi}</div>
-                                  <div>{formData.pembebananAnggaranAkun}</div>
-                                </td>
-                              </tr>
-                              <tr>
-                                <td className="border border-black px-2 py-1 text-center align-top">
-                                  10
-                                </td>
-                                <td className="border border-black px-2.5 py-1 align-top">
-                                  Keterangan lain-lain
-                                </td>
-                                <td className="border border-black px-2.5 py-1 align-top">
-                                  {formData.keteranganLain || '-'}
-                                </td>
-                              </tr>
-                            </tbody>
-                          </table>
-                        </div>
-
-                        {/* TTD KANAN BAWAH */}
-                        <div className="ml-[54%] mt-4 text-left text-[9.5pt] leading-[1.35]">
-                          <div>Dikeluarkan di : {formData.tempatDikeluarkan || 'Jember'}</div>
-                          <div>Pada tanggal   : {formatTanggalIndo(formData.tanggalSpd)}</div>
-                          <div className="font-bold mt-1">Pejabat Pembuat Komitmen,</div>
-                          <div className="min-h-[64px]" />
-                          <div className="font-bold underline">{formData.ppkNama}</div>
-                          {formData.ppkNip && (
-                            <div className="font-mono-tabular">NIP. {formData.ppkNip}</div>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* ========================================================= */}
-                      {/* HALAMAN 2 (VISUM BELAKANG): LEMBAR PENGESAHAN RESMI       */}
-                      {/* ========================================================= */}
-                      <div className="spd-page-a4 bg-white text-black p-8 sm:p-10 shadow-lg border border-slate-300 text-[9.5pt] leading-[1.3] font-sans min-h-[1050px]">
-                        <div className="text-center font-bold text-[11pt] mb-3">
-                          VISUM / LEMBAR PENGESAHAN PERJALANAN DINAS
-                        </div>
-
-                        <table className="w-full border-collapse border border-black text-[9pt]">
-                          <tbody>
-                            {/* BLOK I */}
-                            <tr>
-                              <td className="border border-black p-2.5 w-1/2 align-top text-center text-slate-400">
-                                -
-                              </td>
-                              <td className="border border-black p-2.5 w-1/2 align-top space-y-0.5">
-                                <div>I. Berangkat dari : Jember</div>
-                                <div className="text-[8.5pt] text-slate-700">(Tempat Kedudukan)</div>
-                                <div>Ke : {formData.tujuanLengkap || formData.kotaTujuan}</div>
-                                <div>Pada Tanggal : {formatTanggalIndo(formData.tanggalBerangkat)}</div>
-                                <div className="font-bold pt-1">
-                                  Kepala Kantor Kementerian Agama Kabupaten Jember
-                                </div>
-                                <div className="h-12" />
-                                <div className="font-bold underline">
-                                  {formData.namaKepalaKantor || 'Dr. SANTOSO, S.Ag, M.Pd.'}
-                                </div>
-                                <div className="font-mono-tabular text-[8.5pt]">
-                                  NIP. {formData.nipKepalaKantor || '197008101998031002'}
-                                </div>
-                              </td>
-                            </tr>
-
-                            {/* BLOK II */}
-                            <tr>
-                              <td className="border border-black p-2.5 align-top space-y-0.5">
-                                <div>II. Tiba di : {formData.kotaTujuan}</div>
-                                <div>Pada Tanggal : {formatTanggalIndo(formData.tanggalBerangkat)}</div>
-                                <div>Kepala :</div>
-                                <div className="h-10" />
-                                <div>(............................................................)</div>
-                                <div>NIP. </div>
-                              </td>
-                              <td className="border border-black p-2.5 align-top space-y-0.5">
-                                <div>Berangkat dari : {formData.kotaTujuan}</div>
-                                <div>Ke : Jember</div>
-                                <div>Pada Tanggal : {formatTanggalIndo(formData.tanggalKembali)}</div>
-                                <div>Kepala :</div>
-                                <div className="h-10" />
-                                <div>(............................................................)</div>
-                                <div>NIP. </div>
-                              </td>
-                            </tr>
-
-                            {/* BLOK III */}
-                            <tr>
-                              <td className="border border-black p-2.5 align-top space-y-0.5">
-                                <div>III. Tiba di : </div>
-                                <div>Pada Tanggal : </div>
-                                <div>Kepala :</div>
-                                <div className="h-9" />
-                                <div>(............................................................)</div>
-                                <div>NIP. </div>
-                              </td>
-                              <td className="border border-black p-2.5 align-top space-y-0.5">
-                                <div>Berangkat dari : </div>
-                                <div>Ke : </div>
-                                <div>Pada Tanggal : </div>
-                                <div>Kepala :</div>
-                                <div className="h-9" />
-                                <div>(............................................................)</div>
-                                <div>NIP. </div>
-                              </td>
-                            </tr>
-
-                            {/* BLOK IV */}
-                            <tr>
-                              <td className="border border-black p-2.5 align-top space-y-0.5">
-                                <div>IV. Tiba di : </div>
-                                <div>Pada Tanggal : </div>
-                                <div>Kepala :</div>
-                                <div className="h-9" />
-                                <div>(............................................................)</div>
-                                <div>NIP. </div>
-                              </td>
-                              <td className="border border-black p-2.5 align-top space-y-0.5">
-                                <div>Berangkat dari : </div>
-                                <div>Ke : </div>
-                                <div>Pada Tanggal : </div>
-                                <div>Kepala :</div>
-                                <div className="h-9" />
-                                <div>(............................................................)</div>
-                                <div>NIP. </div>
-                              </td>
-                            </tr>
-
-                            {/* BLOK V */}
-                            <tr>
-                              <td className="border border-black p-2.5 align-top space-y-0.5">
-                                <div>V. Tiba di : </div>
-                                <div>Pada Tanggal : </div>
-                                <div>Kepala :</div>
-                                <div className="h-9" />
-                                <div>(............................................................)</div>
-                                <div>NIP. </div>
-                              </td>
-                              <td className="border border-black p-2.5 align-top space-y-0.5">
-                                <div>Berangkat dari : </div>
-                                <div>Ke : </div>
-                                <div>Pada Tanggal : </div>
-                                <div>Kepala :</div>
-                                <div className="h-9" />
-                                <div>(............................................................)</div>
-                                <div>NIP. </div>
-                              </td>
-                            </tr>
-
-                            {/* BLOK VI (TTD PPK KIRI & KANAN) */}
-                            <tr>
-                              <td className="border border-black p-2.5 align-top space-y-0.5">
-                                <div>VI. Tiba kembali di : Jember</div>
-                                <div className="text-[8.5pt] text-slate-700">(Tempat Kedudukan)</div>
-                                <div>Pada Tanggal : {formatTanggalIndo(formData.tanggalKembali)}</div>
-                                <div className="font-bold pt-1">Pejabat Pembuat Komitmen,</div>
-                                <div className="h-11" />
-                                <div className="font-bold underline">{formData.ppkNama}</div>
-                                {formData.ppkNip && (
-                                  <div className="font-mono-tabular text-[8.5pt]">
-                                    NIP. {formData.ppkNip}
-                                  </div>
-                                )}
-                              </td>
-                              <td className="border border-black p-2.5 align-top space-y-0.5">
-                                <div className="text-[8.5pt] italic text-justify leading-tight">
-                                  Telah diperiksa, dengan keterangan bahwa perjalanan tersebut diatas benar dilakukan atas perintahnya dan semata-mata untuk kepentingan jabatan dalam waktu yang sesingkat-singkatnya.
-                                </div>
-                                <div className="font-bold pt-1">Pejabat Pembuat Komitmen,</div>
-                                <div className="h-10" />
-                                <div className="font-bold underline">{formData.ppkNama}</div>
-                                {formData.ppkNip && (
-                                  <div className="font-mono-tabular text-[8.5pt]">
-                                    NIP. {formData.ppkNip}
-                                  </div>
-                                )}
-                              </td>
-                            </tr>
-
-                            {/* BLOK VII */}
-                            <tr>
-                              <td colSpan={2} className="border border-black p-2 align-top">
-                                <div className="font-bold">VII. Catatan Lain-lain :</div>
-                                <div className="text-slate-500">-</div>
-                              </td>
-                            </tr>
-
-                            {/* BLOK VIII */}
-                            <tr>
-                              <td colSpan={2} className="border border-black p-2.5 align-top space-y-0.5">
-                                <div className="font-bold">VIII. PERHATIAN :</div>
-                                <div className="text-[8pt] text-justify leading-tight">
-                                  PPK yang menerbitkan SPD, pegawai yang melakukan perjalanan dinas, para pejabat yang mengesahkan tanggal berangkat/tiba, serta bendaharawan bertanggung jawab berdasarkan peraturan-peraturan Keuangan Negara apabila Negara mendapat rugi karena kesalahan, kealpaan atau kealpaan.
-                                </div>
-                              </td>
-                            </tr>
-                          </tbody>
-                        </table>
-                      </div>
-                    </React.Fragment>
-                  );
-                })}
+                <SpdPagePair
+                  formData={formData}
+                  pegawaiTarget={previewCurrentPegawai}
+                  followers={previewFollowers}
+                />
               </div>
             </div>
           </div>
+        </div>
+
+        {/* DEDICATED OFFSCREEN A4 HOST FOR CONSISTENT PDF EXPORT ACROSS ALL PAGES & VIEWPORTS */}
+        <div
+          ref={pdfExportHostRef}
+          aria-hidden="true"
+          className="fixed -left-[100000px] top-0 pointer-events-none opacity-0"
+        >
+          {exportTargets.map((pegTarget, idx) => (
+            <SpdPagePair
+              key={`pdf-${pegTarget.id || idx}-${idx}`}
+              formData={formData}
+              pegawaiTarget={pegTarget}
+              followers={
+                formData.formatMode === 'gabung' ? previewFollowers : []
+              }
+              isExportHost
+            />
+          ))}
         </div>
 
         {/* MODAL FOOTER ACTION BAR */}
@@ -1093,7 +1137,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
             <span>
               {formData.formatMode === 'gabung'
                 ? `1 Dokumen Gabung · ${effectivePegawaiList.length} Pegawai`
-                : `${effectivePegawaiList.length} Dokumen Terpisah (.zip)`}
+                : `${effectivePegawaiList.length} Dokumen Terpisah (.zip / PDF gabungan)`}
             </span>
           </div>
 
@@ -1121,7 +1165,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
               ) : (
                 <>
                   <Download className="w-4 h-4" />
-                  <span>Unduh Word (.docx)</span>
+                  <span>Unduh SPD (.docx)</span>
                 </>
               )}
             </button>
@@ -1140,7 +1184,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
               ) : (
                 <>
                   <Printer className="w-4 h-4" />
-                  <span>Unduh PDF (.pdf)</span>
+                  <span>Unduh SPD (.pdf)</span>
                 </>
               )}
             </button>
