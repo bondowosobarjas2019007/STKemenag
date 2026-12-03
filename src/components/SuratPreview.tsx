@@ -18,6 +18,7 @@ interface SuratPreviewProps {
   data: SuratTugasData;
   zoom?: number;
   fitToContainer?: boolean;
+  paperId?: string;
 }
 
 function buildKegiatanPhrase(namaKegiatan: string): string {
@@ -107,6 +108,7 @@ export const SuratPreview: React.FC<SuratPreviewProps> = ({
   data,
   zoom = 1,
   fitToContainer = true,
+  paperId = 'surat-preview-paper',
 }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const paperStackRef = useRef<HTMLDivElement | null>(null);
@@ -208,7 +210,7 @@ export const SuratPreview: React.FC<SuratPreviewProps> = ({
       )}
       <div className="print-scale-reset-box relative" style={outerBoxStyle}>
         <div
-          id="surat-preview-paper"
+          id={paperId}
           ref={paperStackRef}
           className="flex flex-col items-center print-scale-reset"
           style={scaleWrapperStyle}

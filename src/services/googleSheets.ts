@@ -14,7 +14,10 @@ import {
   parseFlexibleDate,
   toIsoDateString,
 } from '../utils/dateFormat';
-import { harvestPersonelFromTrackedRows } from '../utils/personelHistory';
+import {
+  extractPegawaiFromRingkasText,
+  harvestPersonelFromTrackedRows,
+} from '../utils/personelHistory';
 import { ADMIN_EMAIL, isAdminEmail } from './googleAuth';
 
 export const OWNER_GOOGLE_EMAIL = ADMIN_EMAIL;
@@ -2084,4 +2087,205 @@ export function detectPotentialDuplicateRows<T extends TrackedSuratRow>(
   }
   return out;
 }
+
+function cleanSheetCellText(val?: string | null): string {
+  const s = (val || '').trim();
+  if (!s || s === '-') return '';
+  return s;
+}
+
+function toIsoDateOrFallback(
+  raw: string | undefined | null,
+  fallback: string
+): string {
+  const s = cleanSheetCellText(raw);
+  if (!s) return fallback;
+  const parsed = parseFlexibleDate(s);
+  return parsed ? toIsoDateString(parsed) : fallback;
+}
+
+function inferKriteriaFromTrackedRow(
+  rawKriteria: string | undefined,
+  pegawaiCount: number
+): KriteriaKeberangkatan {
+  const lower = (rawKriteria || '').toLowerCase();
+  if (lower.includes('terlampir') || lower.includes('> 3')) return 'terlampir';
+  if (lower.includes('2-3') || lower.includes('tiga')) return 'tiga_orang';
+  if (lower.includes('sendiri') || lower.includes('1 orang')) return 'sendiri';
+  if (pegawaiCount > 3) return 'terlampir';
+  if (pegawaiCount >= 2) return 'tiga_orang';
+  return 'sendiri';
+}
+
+export function resolveSuratTugasFromTrackedRow(
+  row: TrackedSuratRow
+): SuratTugasData {
+  const today = new Date().toISOString().slice(0, 10);
+
+  if (row.rawDraft) {
+    const raw = row.rawDraft;
+    const rawPegawai = Array.isArray(raw.pegawaiList) ? raw.pegawaiList : [];
+    const hasValidRawPegawai = rawPegawai.some(
+      (p) => (p.nama || '').trim() && (p.nama || '').trim() !== '-'
+    );
+    const fallbackPegawai =
+      !hasValidRawPegawai &&
+      row.extractedPegawai &&
+      row.extractedPegawai.length > 0
+        ? row.extractedPegawai
+        : !hasValidRawPegawai
+        ? extractPegawaiFromRingkasText(row.daftarPegawaiRingkas)
+        : [];
+    const pegawaiList = (hasValidRawPegawai ? rawPegawai : fallbackPegawai).map(
+      (p, idx) => ({
+        ...p,
+        id: p.id || `tracked-peg-${row.rowNumber || 0}-${idx}`,
+        nama: (p.nama || '').trim(),
+        nip: (p.nip || '').trim(),
+        pangkatGolongan: (p.pangkatGolongan || '').trim(),
+        jabatan: (p.jabatan || '').trim(),
+      })
+    );
+
+    const tanggalMulai = toIsoDateOrFallback(
+      raw.tanggalMulai || row.tanggalMulai,
+      toIsoDateOrFallback(raw.tanggalNaskah || row.tanggalSurat, today)
+    );
+    const tanggalSelesai = toIsoDateOrFallback(
+      raw.tanggalSelesai || row.tanggalSelesai,
+      tanggalMulai
+    );
+    const tanggalNaskah = toIsoDateOrFallback(
+      raw.tanggalNaskah || row.tanggalSurat,
+      tanggalMulai
+    );
+    const dasarTanggal = toIsoDateOrFallback(
+      raw.dasarTanggal || row.dasarTanggal,
+      tanggalNaskah
+    );
+
+    return {
+      ...raw,
+      id:
+        cleanSheetCellText(raw.id) ||
+        cleanSheetCellText(row.idSurat) ||
+        `sheet-row-${row.rowNumber || Date.now()}`,
+      kriteria:
+        raw.kriteria ||
+        inferKriteriaFromTrackedRow(row.kriteria, pegawaiList.length),
+      modeSrikandi: Boolean(raw.modeSrikandi),
+      nomorSurat: cleanSheetCellText(raw.nomorSurat),
+      tanggalNaskah,
+      kopVarian: raw.kopVarian || 'whatsapp',
+      dasarAsal:
+        cleanSheetCellText(raw.dasarAsal) || cleanSheetCellText(row.dasarAsal),
+      dasarNomor:
+        cleanSheetCellText(raw.dasarNomor) || cleanSheetCellText(row.dasarNomor),
+      dasarTanggal,
+      namaKegiatan:
+        cleanSheetCellText(raw.namaKegiatan) ||
+        cleanSheetCellText(row.namaKegiatan),
+      menimbangCustom: (raw.menimbangCustom || '').trim(),
+      gunakanMenimbangCustom: Boolean(raw.gunakanMenimbangCustom),
+      lokasiTujuan:
+        cleanSheetCellText(raw.lokasiTujuan) ||
+        cleanSheetCellText(row.lokasiTujuan) ||
+        'Jember',
+      tanggalMulai,
+      tanggalSelesai,
+      pegawaiList,
+      jabatanPenandatangan:
+        cleanSheetCellText(raw.jabatanPenandatangan) || 'Kepala Kantor',
+      namaPenandatangan:
+        cleanSheetCellText(raw.namaPenandatangan) ||
+        cleanSheetCellText(row.penandatangan) ||
+        'Dr. SANTOSO, S.Ag, M.Pd.',
+    };
+  }
+
+  const pegawaiList: Pegawai[] =
+    row.extractedPegawai && row.extractedPegawai.length > 0
+      ? row.extractedPegawai.map((p, idx) => ({
+          ...p,
+          id: p.id || `tracked-ext-${row.rowNumber || 0}-${idx}`,
+        }))
+      : extractPegawaiFromRingkasText(row.daftarPegawaiRingkas);
+
+  const rawNomor = cleanSheetCellText(row.nomorSurat);
+  const modeSrikandi =
+    !rawNomor ||
+    rawNomor.includes('${nomor_naskah}') ||
+    rawNomor.toLowerCase().includes('srikandi');
+
+  const tanggalMulai = toIsoDateOrFallback(
+    row.tanggalMulai,
+    toIsoDateOrFallback(row.tanggalSurat, today)
+  );
+  const tanggalSelesai = toIsoDateOrFallback(row.tanggalSelesai, tanggalMulai);
+  const tanggalNaskah = toIsoDateOrFallback(row.tanggalSurat, tanggalMulai);
+  const dasarTanggal = toIsoDateOrFallback(row.dasarTanggal, tanggalNaskah);
+
+  return {
+    id:
+      cleanSheetCellText(row.idSurat) ||
+      `sheet-row-${row.rowNumber || Date.now()}`,
+    kriteria: inferKriteriaFromTrackedRow(row.kriteria, pegawaiList.length),
+    modeSrikandi,
+    nomorSurat: modeSrikandi ? '' : rawNomor,
+    tanggalNaskah,
+    kopVarian: 'whatsapp',
+    dasarAsal: cleanSheetCellText(row.dasarAsal),
+    dasarNomor: cleanSheetCellText(row.dasarNomor),
+    dasarTanggal,
+    namaKegiatan: cleanSheetCellText(row.namaKegiatan),
+    menimbangCustom: '',
+    gunakanMenimbangCustom: false,
+    lokasiTujuan: cleanSheetCellText(row.lokasiTujuan) || 'Jember',
+    tanggalMulai,
+    tanggalSelesai,
+    pegawaiList,
+    jabatanPenandatangan: 'Kepala Kantor',
+    namaPenandatangan:
+      cleanSheetCellText(row.penandatangan) || 'Dr. SANTOSO, S.Ag, M.Pd.',
+    bukanDataGanda: row.bukanDataGanda,
+  };
+}
+
+export function validateTrackedRowForDirectDownload(row: TrackedSuratRow): {
+  ok: boolean;
+  draft: SuratTugasData;
+  reason?: string;
+} {
+  const draft = resolveSuratTugasFromTrackedRow(row);
+  const hasKegiatan = Boolean(
+    draft.namaKegiatan &&
+      draft.namaKegiatan.trim() !== '' &&
+      draft.namaKegiatan.trim() !== '-'
+  );
+  const hasPegawai = draft.pegawaiList.some((p) => {
+    const nama = (p.nama || '').trim();
+    return Boolean(nama && nama !== '-' && nama.toLowerCase() !== 'terlampir');
+  });
+
+  if (!row.rawDraft && (!hasKegiatan || !hasPegawai)) {
+    return {
+      ok: false,
+      draft,
+      reason:
+        "Data rincian surat pada baris lama ini belum memiliki Data JSON lengkap untuk dicetak langsung. Silakan klik tombol 'Salin ke Editor' untuk melengkapi terlebih dahulu.",
+    };
+  }
+
+  if (!hasKegiatan || !hasPegawai) {
+    return {
+      ok: false,
+      draft,
+      reason:
+        "Data rincian kegiatan atau pegawai pada baris ini belum lengkap untuk diunduh. Silakan klik tombol 'Salin ke Editor' untuk melengkapi terlebih dahulu.",
+    };
+  }
+
+  return { ok: true, draft };
+}
+
 

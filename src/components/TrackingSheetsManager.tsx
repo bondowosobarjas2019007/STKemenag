@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   AlertCircle,
@@ -9,8 +9,10 @@ import {
   ChevronUp,
   Copy,
   Database,
+  Download,
   ExternalLink,
   FileSpreadsheet,
+  FileText,
   FolderOpen,
   Link2,
   Loader2,
@@ -34,6 +36,7 @@ import {
   OWNER_GOOGLE_EMAIL,
   SpreadsheetSummary,
   TrackedSuratRow,
+  validateTrackedRowForDirectDownload,
 } from '../services/googleSheets';
 import { KriteriaKeberangkatan, SuratTugasData } from '../types/surat';
 import { generateOwnerAppsScriptCode } from '../utils/appsScriptTemplate';
@@ -70,6 +73,11 @@ interface TrackingSheetsManagerProps {
   onCreateYearSheet: (year: string) => void;
   onRefreshRows: () => void;
   onLoadTrackedDraft: (draft: SuratTugasData, asTemplateCopy: boolean) => void;
+  onDirectDownloadTrackedRow?: (
+    draft: SuratTugasData,
+    format: 'docx' | 'pdf'
+  ) => Promise<void>;
+  showToast?: (msg: string) => void;
   onOpenSpd?: (draft: SuratTugasData) => void;
   onDeleteTrackedRow?: (row: TrackedSuratRow) => Promise<void>;
   localNotDuplicateKeys?: string[];
@@ -114,6 +122,8 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
   onCreateYearSheet,
   onRefreshRows,
   onLoadTrackedDraft,
+  onDirectDownloadTrackedRow,
+  showToast,
   onOpenSpd,
   onDeleteTrackedRow,
   localNotDuplicateKeys = [],
@@ -146,6 +156,93 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
   } | null>(null);
   const [isMarkingNotDuplicate, setIsMarkingNotDuplicate] = useState(false);
   const [markNotDuplicateError, setMarkNotDuplicateError] = useState<string | null>(null);
+  const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
+  const [directDownloadWarning, setDirectDownloadWarning] = useState<string | null>(null);
+  const [openMenu, setOpenMenu] = useState<{
+    rowKey: string;
+    type: 'download' | 'actions';
+    top: number;
+    bottom: number;
+    right: number;
+    openUpward: boolean;
+    row: TrackedSuratRow & { isLocalMigrasiOnly?: boolean };
+    resolvedDraft: SuratTugasData;
+    hasPegawaiForSpd: boolean;
+    isPotentialDuplicate: boolean;
+    downloadCheck: ReturnType<typeof validateTrackedRowForDirectDownload>;
+  } | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!openMenu) return;
+
+    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+      if (menuRef.current?.contains(target)) return;
+      if (target.closest('[data-row-menu-trigger="true"]')) return;
+      setOpenMenu(null);
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpenMenu(null);
+      }
+    };
+
+    const handleScrollOrResize = (event: Event) => {
+      const target = event.target as HTMLElement | null;
+      if (target && menuRef.current?.contains(target)) return;
+      setOpenMenu(null);
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('touchstart', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    window.addEventListener('resize', handleScrollOrResize);
+
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('touchstart', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+      window.removeEventListener('resize', handleScrollOrResize);
+    };
+  }, [openMenu]);
+
+  const handleDirectDownload = async (
+    row: TrackedSuratRow,
+    rowKey: string,
+    format: 'docx' | 'pdf'
+  ) => {
+    if (downloadingKey !== null) return;
+    const validation = validateTrackedRowForDirectDownload(row);
+    if (!validation.ok) {
+      const msg =
+        validation.reason ||
+        "Data rincian surat pada baris ini belum lengkap untuk dicetak langsung. Silakan klik tombol 'Salin ke Editor' untuk melengkapi terlebih dahulu.";
+      setDirectDownloadWarning(msg);
+      showToast?.(msg);
+      return;
+    }
+
+    if (!onDirectDownloadTrackedRow) return;
+    setDirectDownloadWarning(null);
+    setDownloadingKey(`${rowKey}:${format}`);
+    try {
+      await onDirectDownloadTrackedRow(validation.draft, format);
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : `Gagal mengunduh file .${format} dari Tracking Sheets.`;
+      setDirectDownloadWarning(msg);
+      showToast?.(msg);
+    } finally {
+      setDownloadingKey(null);
+    }
+  };
 
   const handleConfirmPermanentDelete = async () => {
     if (!deleteConfirm || !onDeleteTrackedRow || isDeletingRow) return;
@@ -963,6 +1060,26 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                   </span>
                 </div>
               )}
+
+              {directDownloadWarning && (
+                <div
+                  role="alert"
+                  className="p-2.5 rounded-lg bg-amber-50 night:bg-amber-100/90 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 text-xs text-amber-900 night:text-amber-950 dark:text-amber-200 flex items-start justify-between gap-2"
+                >
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                    <span>{directDownloadWarning}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDirectDownloadWarning(null)}
+                    className="p-0.5 rounded hover:bg-amber-200/60 dark:hover:bg-amber-900/50 shrink-0"
+                    aria-label="Tutup peringatan"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
             </div>
 
             {isSyncing && rows.length === 0 ? (
@@ -1013,11 +1130,17 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                     </thead>
                     <tbody className="divide-y divide-slate-100 night:divide-[#e4d5b3] dark:divide-slate-700/70 text-sm">
                       {visibleRows.map((row, idx) => {
+                        const rowKey = `${row.isLocalMigrasiOnly ? 'mig' : row.rowNumber}-${row.idSurat}-${idx}`;
                         const twinIds = potentialDuplicateMap.get(row);
                         const isPotentialDuplicate = Boolean(twinIds && twinIds.length > 0);
+                        const downloadCheck = validateTrackedRowForDirectDownload(row);
+                        const resolvedDraft = row.rawDraft || downloadCheck.draft;
+                        const hasPegawaiForSpd = resolvedDraft.pegawaiList.some(
+                          (p) => (p.nama || '').trim() && (p.nama || '').trim() !== '-'
+                        );
                         return (
                           <tr
-                            key={`${row.isLocalMigrasiOnly ? 'mig' : row.rowNumber}-${row.idSurat}-${idx}`}
+                            key={rowKey}
                             className={
                               isPotentialDuplicate
                                 ? 'bg-amber-500/15 hover:bg-amber-500/20 border-l-4 border-l-amber-500 transition-colors'
@@ -1075,71 +1198,102 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                               </div>
                             </td>
                             <td className="py-3 px-4 align-top text-right">
-                              <div className="inline-flex flex-col items-end gap-1.5">
-                                {row.rawDraft ? (
-                                  <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
-                                    {onOpenSpd && (
-                                      <button
-                                        type="button"
-                                        onClick={() => onOpenSpd(row.rawDraft!)}
-                                        className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-amber-800 dark:text-amber-300 bg-amber-50 night:bg-amber-900/15 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/50 rounded-md transition-colors whitespace-nowrap shrink-0 border border-amber-200/60 dark:border-amber-800/40"
-                                        title="Buat SPD (Surat Perjalanan Dinas) dari ST ini"
-                                      >
-                                        <Briefcase className="w-3.5 h-3.5" />
-                                        Buat SPD
-                                      </button>
+                              <div className="inline-flex flex-row items-center justify-end gap-1.5">
+                                {onDirectDownloadTrackedRow && (
+                                  <button
+                                    type="button"
+                                    data-row-menu-trigger="true"
+                                    disabled={downloadingKey !== null}
+                                    aria-haspopup="menu"
+                                    aria-expanded={
+                                      openMenu?.rowKey === rowKey &&
+                                      openMenu?.type === 'download'
+                                    }
+                                    onClick={(e) => {
+                                      if (
+                                        openMenu?.rowKey === rowKey &&
+                                        openMenu?.type === 'download'
+                                      ) {
+                                        setOpenMenu(null);
+                                        return;
+                                      }
+                                      const rect = e.currentTarget.getBoundingClientRect();
+                                      const spaceBelow = window.innerHeight - rect.bottom;
+                                      const openUpward = spaceBelow < 130 && rect.top > 130;
+                                      setOpenMenu({
+                                        rowKey,
+                                        type: 'download',
+                                        top: rect.bottom + 6,
+                                        bottom: window.innerHeight - rect.top + 6,
+                                        right: Math.max(8, window.innerWidth - rect.right),
+                                        openUpward,
+                                        row,
+                                        resolvedDraft,
+                                        hasPegawaiForSpd,
+                                        isPotentialDuplicate,
+                                        downloadCheck,
+                                      });
+                                    }}
+                                    className={`min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 border ${
+                                      downloadCheck.ok
+                                        ? 'text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 night:bg-emerald-900/15 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border-emerald-200/80 dark:border-emerald-800/50'
+                                        : 'text-slate-600 dark:text-slate-400 st-surface-muted border-slate-200 dark:border-slate-700 hover:bg-amber-50 hover:text-amber-800 hover:border-amber-300'
+                                    } disabled:opacity-60`}
+                                    title={
+                                      downloadCheck.ok
+                                        ? 'Pilih format unduhan langsung (.docx atau .pdf) tanpa mencatat ulang ke Google Sheets'
+                                        : 'Rincian baris belum lengkap — klik untuk pilihan unduh atau gunakan Salin ke Editor'
+                                    }
+                                  >
+                                    {downloadingKey?.startsWith(`${rowKey}:`) ? (
+                                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                    ) : (
+                                      <Download className="w-3.5 h-3.5" />
                                     )}
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        onLoadTrackedDraft(row.rawDraft!, !isAdminMode)
-                                      }
-                                      className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 night:bg-emerald-900/15 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 rounded-md transition-colors whitespace-nowrap shrink-0"
-                                      title={
-                                        isAdminMode
-                                          ? 'Buka baris ini di Editor untuk revisi (ID Surat dipertahankan)'
-                                          : 'Salin ke Editor untuk revisi atau cetak ulang (ID Surat asli dipertahankan)'
-                                      }
-                                    >
-                                      <FolderOpen className="w-3.5 h-3.5" />
-                                      {isAdminMode ? 'Buka di Editor' : 'Salin ke Editor'}
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <span className="text-[11px] st-text-muted">
-                                    Hanya arsip tabel
-                                  </span>
-                                )}
-
-                                {isPotentialDuplicate && onMarkNotDuplicate && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setMarkNotDuplicateError(null);
-                                      setNotDuplicateConfirm({ row, step: 1 });
-                                    }}
-                                    className="min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-sky-700 night:text-sky-900 dark:text-sky-300 bg-sky-50 night:bg-sky-100/80 dark:bg-sky-950/40 hover:bg-sky-100 night:hover:bg-sky-200/80 dark:hover:bg-sky-900/50 rounded-md transition-colors whitespace-nowrap shrink-0 border border-sky-200/80 night:border-sky-300 dark:border-sky-800/50"
-                                    title="Setujui baris ini sebagai penugasan sah (bukan data ganda)"
-                                  >
-                                    <ShieldCheck className="w-3.5 h-3.5" />
-                                    Bukan Data Ganda
+                                    <span>Unduh</span>
+                                    <ChevronDown className="w-3.5 h-3.5 opacity-80" />
                                   </button>
                                 )}
 
-                                {onDeleteTrackedRow && !row.isLocalMigrasiOnly && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setDeleteError(null);
-                                      setDeleteConfirm({ row, step: 1 });
-                                    }}
-                                    className="min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-700 night:text-red-800 dark:text-red-300 bg-red-50 night:bg-red-100/80 dark:bg-red-950/40 hover:bg-red-100 night:hover:bg-red-200/80 dark:hover:bg-red-900/50 rounded-md transition-colors whitespace-nowrap shrink-0 border border-red-200/80 night:border-red-300 dark:border-red-800/50"
-                                    title="Hapus data ganda dari Google Spreadsheet"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                    Hapus
-                                  </button>
-                                )}
+                                <button
+                                  type="button"
+                                  data-row-menu-trigger="true"
+                                  aria-haspopup="menu"
+                                  aria-expanded={
+                                    openMenu?.rowKey === rowKey &&
+                                    openMenu?.type === 'actions'
+                                  }
+                                  onClick={(e) => {
+                                    if (
+                                      openMenu?.rowKey === rowKey &&
+                                      openMenu?.type === 'actions'
+                                    ) {
+                                      setOpenMenu(null);
+                                      return;
+                                    }
+                                    const rect = e.currentTarget.getBoundingClientRect();
+                                    const spaceBelow = window.innerHeight - rect.bottom;
+                                    const openUpward = spaceBelow < 210 && rect.top > 210;
+                                    setOpenMenu({
+                                      rowKey,
+                                      type: 'actions',
+                                      top: rect.bottom + 6,
+                                      bottom: window.innerHeight - rect.top + 6,
+                                      right: Math.max(8, window.innerWidth - rect.right),
+                                      openUpward,
+                                      row,
+                                      resolvedDraft,
+                                      hasPegawaiForSpd,
+                                      isPotentialDuplicate,
+                                      downloadCheck,
+                                    });
+                                  }}
+                                  className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold st-text-primary st-surface border st-border hover:bg-slate-100 night:hover:bg-[#f2e6ca] dark:hover:bg-slate-800 rounded-md transition-colors whitespace-nowrap shrink-0"
+                                  title="Menu aksi baris (Buat SPD, Salin ke Editor, Hapus)"
+                                >
+                                  <span>Aksi</span>
+                                  <ChevronDown className="w-3.5 h-3.5 opacity-80" />
+                                </button>
                               </div>
                             </td>
                           </tr>
@@ -1551,6 +1705,119 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
               </button>
             </div>
           </div>
+        </div>
+      )}
+      {openMenu && (
+        <div
+          ref={menuRef}
+          role="menu"
+          style={{
+            position: 'fixed',
+            right: `${openMenu.right}px`,
+            ...(openMenu.openUpward
+              ? { bottom: `${openMenu.bottom}px` }
+              : { top: `${openMenu.top}px` }),
+          }}
+          className="z-50 min-w-[205px] st-surface border st-border rounded-lg shadow-xl py-1.5 text-left"
+        >
+          {openMenu.type === 'download' ? (
+            <>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  const target = openMenu;
+                  setOpenMenu(null);
+                  void handleDirectDownload(target.row, target.rowKey, 'docx');
+                }}
+                className="w-full px-3.5 py-2 text-xs font-medium st-text-primary hover:bg-sky-50 night:hover:bg-[#f2e6ca] dark:hover:bg-slate-800 flex items-center gap-2.5 transition-colors"
+              >
+                <FileText className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+                <span>Unduh Word (.docx)</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  const target = openMenu;
+                  setOpenMenu(null);
+                  void handleDirectDownload(target.row, target.rowKey, 'pdf');
+                }}
+                className="w-full px-3.5 py-2 text-xs font-medium st-text-primary hover:bg-emerald-50 night:hover:bg-[#f2e6ca] dark:hover:bg-slate-800 flex items-center gap-2.5 transition-colors"
+              >
+                <FileText className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400 shrink-0" />
+                <span>Unduh PDF (.pdf)</span>
+              </button>
+            </>
+          ) : (
+            <>
+              {onOpenSpd && openMenu.hasPegawaiForSpd && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const draft = openMenu.resolvedDraft;
+                    setOpenMenu(null);
+                    onOpenSpd(draft);
+                  }}
+                  className="w-full px-3.5 py-2 text-xs font-medium st-text-primary hover:bg-amber-50 night:hover:bg-[#f2e6ca] dark:hover:bg-slate-800 flex items-center gap-2.5 transition-colors"
+                >
+                  <Briefcase className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>Buat SPD</span>
+                </button>
+              )}
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  const draft = openMenu.resolvedDraft;
+                  setOpenMenu(null);
+                  onLoadTrackedDraft(draft, !isAdminMode);
+                }}
+                className="w-full px-3.5 py-2 text-xs font-medium st-text-primary hover:bg-emerald-50 night:hover:bg-[#f2e6ca] dark:hover:bg-slate-800 flex items-center gap-2.5 transition-colors"
+              >
+                <FolderOpen className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400 shrink-0" />
+                <span>{isAdminMode ? 'Buka di Editor' : 'Salin ke Editor'}</span>
+              </button>
+
+              {openMenu.isPotentialDuplicate && onMarkNotDuplicate && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const targetRow = openMenu.row;
+                    setOpenMenu(null);
+                    setMarkNotDuplicateError(null);
+                    setNotDuplicateConfirm({ row: targetRow, step: 1 });
+                  }}
+                  className="w-full px-3.5 py-2 text-xs font-medium text-sky-700 dark:text-sky-300 hover:bg-sky-50 night:hover:bg-[#f2e6ca] dark:hover:bg-slate-800 flex items-center gap-2.5 transition-colors"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span>Bukan Data Ganda</span>
+                </button>
+              )}
+
+              {onDeleteTrackedRow && !openMenu.row.isLocalMigrasiOnly && (
+                <>
+                  <div className="my-1 border-t st-border" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      const targetRow = openMenu.row;
+                      setOpenMenu(null);
+                      setDeleteError(null);
+                      setDeleteConfirm({ row: targetRow, step: 1 });
+                    }}
+                    className="w-full px-3.5 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 night:hover:bg-red-100/80 dark:hover:bg-red-950/50 flex items-center gap-2.5 transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>Hapus</span>
+                  </button>
+                </>
+              )}
+            </>
+          )}
         </div>
       )}
     </div>

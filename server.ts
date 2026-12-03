@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import {
@@ -21,8 +22,45 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = 3000;
-const isProd = process.env.NODE_ENV === 'production';
+function resolvePort(): number {
+  const portFlagIdx = process.argv.findIndex(
+    (arg) => arg === '--port' || arg.startsWith('--port=')
+  );
+  if (portFlagIdx !== -1) {
+    const flag = process.argv[portFlagIdx];
+    const rawVal = flag.includes('=')
+      ? flag.split('=')[1]
+      : process.argv[portFlagIdx + 1];
+    const parsed = Number(rawVal);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      return parsed;
+    }
+  }
+  const envPort = Number(process.env.PORT);
+  if (Number.isFinite(envPort) && envPort > 0) {
+    return envPort;
+  }
+  return 3000;
+}
+
+const PORT = resolvePort();
+const isDevRuntime =
+  process.env.NODE_ENV === 'development' ||
+  process.env.npm_lifecycle_event === 'dev' ||
+  process.execArgv.some((arg) => arg.includes('tsx')) ||
+  process.argv.some((arg) => arg.includes('tsx'));
+
+const distDirFromFile = path.resolve(__dirname, 'dist');
+const distDirFromCwd = path.resolve(process.cwd(), 'dist');
+const resolvedDistPath = fs.existsSync(path.join(distDirFromFile, 'index.html'))
+  ? distDirFromFile
+  : distDirFromCwd;
+
+const isProd =
+  process.env.NODE_ENV === 'production' ||
+  Boolean(process.env.K_SERVICE) ||
+  process.env.npm_lifecycle_event === 'start' ||
+  (!isDevRuntime && fs.existsSync(path.join(resolvedDistPath, 'index.html')));
 
 async function createServer() {
   const app = express();
@@ -253,16 +291,25 @@ async function createServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
+    const indexHtml = path.join(resolvedDistPath, 'index.html');
+    app.use(express.static(resolvedDistPath));
     app.get('*', (_req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
+      if (fs.existsSync(indexHtml)) {
+        res.sendFile(indexHtml);
+      } else {
+        res.status(503).send('Application build not found.');
+      }
     });
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`SiTugas Kemenag Jember server listening on http://0.0.0.0:${PORT}`);
+    console.log(
+      `SiTugas Kemenag Jember server listening on http://0.0.0.0:${PORT} (mode=${isProd ? 'production' : 'dev'})`
+    );
   });
 }
 
-createServer();
+createServer().catch((err) => {
+  console.error('Failed to start SiTugas Kemenag Jember server:', err);
+  process.exit(1);
+});

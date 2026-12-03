@@ -237,6 +237,9 @@ export default function App() {
   const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(
     null
   );
+  const [directPdfTarget, setDirectPdfTarget] = useState<SuratTugasData | null>(
+    null
+  );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [pdfUploaderKey, setPdfUploaderKey] = useState<number>(0);
 
@@ -1603,6 +1606,42 @@ export default function App() {
     []
   );
 
+  // Direct re-download from Tracking Sheets: strictly NO Google Sheets save/upsert and NO localStorage archive write
+  const handleDirectDownloadTrackedRow = useCallback(
+    async (draft: SuratTugasData, format: 'docx' | 'pdf') => {
+      const targetDraft: SuratTugasData = {
+        ...draft,
+        pegawaiList: (draft.pegawaiList || []).map((p) => ({ ...p })),
+      };
+
+      if (format === 'docx') {
+        await exportSuratTugasDocx(targetDraft);
+      } else {
+        setDirectPdfTarget(targetDraft);
+        try {
+          for (let attempt = 0; attempt < 30; attempt++) {
+            await new Promise<void>((resolve) => {
+              window.requestAnimationFrame(() => resolve());
+            });
+            const hostEl = document.getElementById('tracking-surat-preview-paper');
+            if (hostEl && hostEl.querySelectorAll('.surat-a4').length > 0) {
+              break;
+            }
+          }
+          await new Promise<void>((resolve) => window.setTimeout(resolve, 40));
+          await exportSuratTugasPdf(targetDraft, 'tracking-surat-preview-paper');
+        } finally {
+          setDirectPdfTarget(null);
+        }
+      }
+
+      showToast(
+        'File surat berhasil diunduh ulang dari Tracking Sheets (tanpa mencatat ulang).'
+      );
+    },
+    [showToast]
+  );
+
   // Trigger 1: Halt immediate export and ask operator to confirm auto-record to Google Spreadsheet
   const handleExportSurat = (format: ExportFormat) => {
     if (
@@ -2799,6 +2838,8 @@ export default function App() {
               );
             }}
             onOpenSpd={handleOpenSpd}
+            onDirectDownloadTrackedRow={handleDirectDownloadTrackedRow}
+            showToast={showToast}
             onDeleteTrackedRow={handleDeleteTrackedRow}
             localNotDuplicateKeys={notDuplicateKeys}
             onMarkNotDuplicate={handleMarkNotDuplicate}
@@ -4234,6 +4275,21 @@ export default function App() {
           onAutoSyncSpd={handleAutoSyncSpd}
           showToast={showToast}
         />
+      )}
+      {/* OFFSCREEN SURAT PREVIEW HOST FOR DIRECT PDF DOWNLOAD FROM TRACKING SHEETS */}
+      {directPdfTarget && (
+        <div
+          aria-hidden="true"
+          className="fixed -left-[100000px] top-0 pointer-events-none opacity-0 no-print"
+          style={{ width: '210mm' }}
+        >
+          <SuratPreview
+            data={directPdfTarget}
+            zoom={1}
+            fitToContainer={false}
+            paperId="tracking-surat-preview-paper"
+          />
+        </div>
       )}
       </div>
     </div>

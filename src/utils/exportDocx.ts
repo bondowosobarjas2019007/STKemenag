@@ -258,7 +258,48 @@ export function createKopSuratTable(
 
 export const createKopSurat = createKopSuratTable;
 
-export async function exportSuratTugasDocx(data: SuratTugasData): Promise<void> {
+export function normalizeSuratTugasForExport(data: SuratTugasData): SuratTugasData {
+  const today = new Date().toISOString().slice(0, 10);
+  const rawPegawaiList = Array.isArray(data.pegawaiList) ? data.pegawaiList : [];
+  const pegawaiList: Pegawai[] = rawPegawaiList.map((p, idx) => ({
+    ...p,
+    id: p.id || `peg-export-${idx}`,
+    nama: (p.nama || '').trim(),
+    nip: (p.nip || '').trim(),
+    pangkatGolongan: (p.pangkatGolongan || '').trim(),
+    jabatan: (p.jabatan || '').trim(),
+  }));
+
+  const tanggalMulai = (data.tanggalMulai || '').trim() || (data.tanggalNaskah || '').trim() || today;
+  const tanggalSelesai = (data.tanggalSelesai || '').trim() || tanggalMulai;
+  const tanggalNaskah = (data.tanggalNaskah || '').trim() || tanggalMulai;
+  const dasarTanggal = (data.dasarTanggal || '').trim() || tanggalNaskah;
+
+  return {
+    ...data,
+    id: (data.id || '').trim() || `st-export-${Date.now()}`,
+    kriteria: data.kriteria || (pegawaiList.length > 3 ? 'terlampir' : pegawaiList.length >= 2 ? 'tiga_orang' : 'sendiri'),
+    modeSrikandi: Boolean(data.modeSrikandi),
+    nomorSurat: (data.nomorSurat || '').trim(),
+    tanggalNaskah,
+    kopVarian: data.kopVarian || 'whatsapp',
+    dasarAsal: (data.dasarAsal || '').trim(),
+    dasarNomor: (data.dasarNomor || '').trim(),
+    dasarTanggal,
+    namaKegiatan: (data.namaKegiatan || '').trim(),
+    menimbangCustom: (data.menimbangCustom || '').trim(),
+    gunakanMenimbangCustom: Boolean(data.gunakanMenimbangCustom),
+    lokasiTujuan: (data.lokasiTujuan || '').trim(),
+    tanggalMulai,
+    tanggalSelesai,
+    pegawaiList,
+    jabatanPenandatangan: (data.jabatanPenandatangan || '').trim() || 'Kepala Kantor',
+    namaPenandatangan: (data.namaPenandatangan || '').trim() || 'Dr. SANTOSO, S.Ag, M.Pd.',
+  };
+}
+
+export async function exportSuratTugasDocx(rawData: SuratTugasData): Promise<void> {
+  const data = normalizeSuratTugasForExport(rawData);
   const nomorDisplay = data.modeSrikandi
     ? '${nomor_naskah}'
     : data.nomorSurat.trim() || '-';
@@ -745,7 +786,8 @@ export async function exportSuratTugasDocx(data: SuratTugasData): Promise<void> 
 }
 
 export function buildSuratFileBaseName(data: SuratTugasData): string {
-  const firstPerson = (data.pegawaiList[0]?.nama || 'Surat_Tugas')
+  const pegawaiList = Array.isArray(data.pegawaiList) ? data.pegawaiList : [];
+  const firstPerson = (pegawaiList[0]?.nama || 'Surat_Tugas')
     .replace(/[^a-zA-Z0-9._\s-]/g, '')
     .trim()
     .replace(/\s+/g, '_');

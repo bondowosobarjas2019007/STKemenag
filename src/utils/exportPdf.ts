@@ -203,13 +203,17 @@ export async function exportA4ElementsToPdf(
 }
 
 /**
- * Exports `#surat-preview-paper` (all `.surat-a4` pages) into a crisp A4 portrait PDF
- * with pure white paper background and sharp black text regardless of active UI theme or zoom.
+ * Exports `#surat-preview-paper` (or a dedicated offscreen preview container ID)
+ * into a crisp A4 portrait PDF with pure white paper background and sharp black text
+ * regardless of active UI theme or zoom.
  */
-export async function exportSuratTugasPdf(data: SuratTugasData): Promise<void> {
-  const previewRoot = document.getElementById('surat-preview-paper');
+export async function exportSuratTugasPdf(
+  data: SuratTugasData,
+  containerId = 'surat-preview-paper'
+): Promise<void> {
+  const previewRoot = document.getElementById(containerId);
   if (!previewRoot) {
-    throw new Error('Elemen pratinjau surat (#surat-preview-paper) tidak ditemukan.');
+    throw new Error(`Elemen pratinjau surat (#${containerId}) tidak ditemukan.`);
   }
 
   const sourcePages = Array.from(
