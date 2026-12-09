@@ -356,15 +356,15 @@ export interface SpdPpkPreset {
 export const SPD_PPK_PRESETS: SpdPpkPreset[] = [
   {
     id: 'triastono',
-    nama: 'Triastono Rokhman',
+    nama: 'Triastono',
     nip: '',
-    keterangan: 'Sekjen, Haji, Peny. Katolik',
+    keterangan: 'PPK Setjen, Katolik',
   },
   {
     id: 'pitono',
     nama: 'Pitono',
     nip: '',
-    keterangan: 'Pendis, Bimas Islam, Peny. Zawa, Kristen & Buddha',
+    keterangan: 'PPK Pendis (PAIS, PD Pontren, Pendma), Bimas Islam',
   },
 ];
 
@@ -375,6 +375,21 @@ export function formatPpkNameOnly(raw?: string | null): string {
   s = s.replace(/\s*\bNIP\.?\s*[:.]?\s*[\d\s-]+$/i, '').trim();
   // Remove trailing comma-separated degrees (e.g., ", S.E.", ", S.Sos.", ", M.Pd.I")
   s = s.replace(/,\s*(?:S\.|M\.|H\.|Dr\.|Ph\.|A\.Md|Lc|MM|SE|SH|ST|MA|MPd|Ag|Pd|Kom|Sos|Psi|Hum|Kes|Ak|Stat).*$/i, '').trim();
+  // Remove trailing space-separated degrees without comma (e.g., "M.Pd.I", "S.Ag", "M.HI", "S.Pd.I")
+  let strippedTrailing = true;
+  while (strippedTrailing) {
+    strippedTrailing = false;
+    const next = s
+      .replace(
+        /\s+(?:S\.?\s*(?:Ag|Pd\.?\s*I?|E\.?\s*I?|H\.?\s*I?|Kom|Sos|Psi|Ip|Si|Th\.?\s*I?|T|KM|Kep)|M\.?\s*(?:Pd\.?\s*I?|Ag|HI|Si|M|Hum|A|Th|Kom|Kn|Kes|H)|A\.?\s*Md(?:\.\s*[A-Za-z]+)?|Ph\.?\s*D|Lc|MM|SE|SH|ST|MA|MPd|MPdI|SPd|SPdI|SAg|MHI|MSi)\.?$/i,
+        ''
+      )
+      .trim();
+    if (next && next !== s) {
+      s = next;
+      strippedTrailing = true;
+    }
+  }
   // Remove leading honorifics/titles (Prof., Dr., Drs., Dra., Ir., H., Hj., KH., Ust.)
   let changed = true;
   while (changed) {
@@ -398,16 +413,16 @@ export interface SpdFormData {
   ppkNip: string;
   tingkatBiaya: string; // default "Tingkat C"
   maksudPerjalanan: string;
-  alatAngkutan: string; // default "Kendaraan Umum / Darat"
-  tempatBerangkat: string; // default "JEMBER"
-  kotaTujuan: string; // e.g. "di Probolinggo"
-  tujuanLengkap: string; // e.g. "di Kantor Kementerian Agama Kabupaten Probolinggo"
+  alatAngkutan: string; // default "Kendaraan Umum /Darat"
+  tempatBerangkat: string; // default "Jember"
+  kotaTujuan: string; // e.g. "PrimeBiz Hotel Surabaya"
+  tujuanLengkap: string; // e.g. "PrimeBiz Hotel Surabaya"
   tanggalBerangkat: string; // YYYY-MM-DD
   tanggalKembali: string; // YYYY-MM-DD
   lamaHari: number;
   pembebananAnggaranInstansi: string; // default "a. Kantor Kementerian Agama Kab. Jember"
-  pembebananAnggaranAkun: string; // default "b. "
-  keteranganLain: string; // default "-"
+  pembebananAnggaranAkun: string; // default ""
+  keteranganLain: string; // default ""
   tanggalSpd: string; // YYYY-MM-DD
   tempatDikeluarkan: string; // default "Jember"
   namaKepalaKantor: string; // default "Dr. SANTOSO, S.Ag, M.Pd."
@@ -433,14 +448,11 @@ export function normalizeNip(val?: string | null): string {
 }
 
 export function extractKotaTujuan(lokasiTujuan: string): string {
-  const clean = (lokasiTujuan || '').trim();
-  if (!clean) return 'di Tempat Tujuan';
-  const cityMatch = clean.match(/(?:Kabupaten|Kab\.|Kota)\s+([A-Za-z\s]+)/i);
-  if (cityMatch?.[1]) {
-    const rawCity = cityMatch[1].trim().split(/\s*,\s*|\s+Provinsi|\s+Jawa/)[0];
-    return `di ${rawCity}`;
-  }
-  return clean.startsWith('di ') ? clean : `di ${clean}`;
+  const clean = (lokasiTujuan || '')
+    .trim()
+    .replace(/^di\s+/i, '')
+    .trim();
+  return clean || 'Tempat Tujuan';
 }
 
 export function generateDefaultNomorSpd(dateStr?: string): string {
@@ -464,6 +476,7 @@ export function createInitialSpdData(surat: SuratTugasData): SpdFormData {
       : Math.max(1, Math.round((d2 - d1) / (1000 * 60 * 60 * 24)) + 1);
 
   const defaultPpk = SPD_PPK_PRESETS[0];
+  const cleanTujuan = extractKotaTujuan(surat.lokasiTujuan);
 
   return {
     formatMode: surat.pegawaiList.length > 1 ? 'gabung' : 'per_file',
@@ -475,12 +488,8 @@ export function createInitialSpdData(surat: SuratTugasData): SpdFormData {
     maksudPerjalanan: surat.namaKegiatan || '',
     alatAngkutan: 'Kendaraan Umum /Darat',
     tempatBerangkat: 'Jember',
-    kotaTujuan: extractKotaTujuan(surat.lokasiTujuan),
-    tujuanLengkap: surat.lokasiTujuan.startsWith('di ')
-      ? surat.lokasiTujuan
-      : surat.lokasiTujuan
-        ? `di ${surat.lokasiTujuan}`
-        : 'di Tempat Kegiatan',
+    kotaTujuan: cleanTujuan,
+    tujuanLengkap: cleanTujuan,
     tanggalBerangkat,
     tanggalKembali,
     lamaHari: diffDays,

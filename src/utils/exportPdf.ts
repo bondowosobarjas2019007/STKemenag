@@ -106,8 +106,13 @@ export async function exportA4ElementsToPdf(
 
     for (const sourcePage of sourcePages) {
       const pageClone = sourcePage.cloneNode(true) as HTMLElement;
+      const isFlexPage = pageClone.classList.contains('flex');
       pageClone.classList.remove('hidden', 'shadow-lg', 'border-slate-300');
-      pageClone.style.display = 'block';
+      pageClone.style.display = isFlexPage ? 'flex' : 'block';
+      if (isFlexPage) {
+        pageClone.style.flexDirection = 'column';
+      }
+      pageClone.style.boxSizing = 'border-box';
       pageClone.style.width = `${A4_WIDTH_MM}mm`;
       pageClone.style.minHeight = `${A4_HEIGHT_MM}mm`;
       pageClone.style.margin = '0';

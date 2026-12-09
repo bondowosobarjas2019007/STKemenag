@@ -44,11 +44,13 @@ function resolvePort(): number {
 }
 
 const PORT = resolvePort();
+const isExplicitStart = process.env.npm_lifecycle_event === 'start';
 const isDevRuntime =
-  process.env.NODE_ENV === 'development' ||
-  process.env.npm_lifecycle_event === 'dev' ||
-  process.execArgv.some((arg) => arg.includes('tsx')) ||
-  process.argv.some((arg) => arg.includes('tsx'));
+  !isExplicitStart &&
+  (process.env.NODE_ENV === 'development' ||
+    process.env.npm_lifecycle_event === 'dev' ||
+    process.execArgv.some((arg) => arg.includes('tsx')) ||
+    process.argv.some((arg) => arg.includes('tsx')));
 
 const distDirFromFile = path.resolve(__dirname, 'dist');
 const distDirFromCwd = path.resolve(process.cwd(), 'dist');
@@ -57,10 +59,11 @@ const resolvedDistPath = fs.existsSync(path.join(distDirFromFile, 'index.html'))
   : distDirFromCwd;
 
 const isProd =
-  process.env.NODE_ENV === 'production' ||
-  Boolean(process.env.K_SERVICE) ||
-  process.env.npm_lifecycle_event === 'start' ||
-  (!isDevRuntime && fs.existsSync(path.join(resolvedDistPath, 'index.html')));
+  isExplicitStart ||
+  (!isDevRuntime &&
+    (process.env.NODE_ENV === 'production' ||
+      Boolean(process.env.K_SERVICE) ||
+      fs.existsSync(path.join(resolvedDistPath, 'index.html'))));
 
 async function createServer() {
   const app = express();

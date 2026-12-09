@@ -28,6 +28,8 @@ import {
   exportSpdPdf,
   formatKeteranganLain,
   formatPembebananAkun,
+  formatPrefixLetter,
+  formatSpdNomorDisplay,
 } from '../utils/exportSpd';
 
 interface SpdGeneratorModalProps {
@@ -59,31 +61,46 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
   const tglBerangkatIndo = formatTanggalSpdIndo(formData.tanggalBerangkat);
   const tglKembaliIndo = formatTanggalSpdIndo(formData.tanggalKembali);
   const tglSpdIndo = formatTanggalSpdIndo(formData.tanggalSpd);
+  const formattedNomorSpd = formatSpdNomorDisplay(formData.nomorSpd);
   const formattedAkun = formatPembebananAkun(formData.pembebananAnggaranAkun);
   const cleanKeterangan = formatKeteranganLain(formData.keteranganLain);
-  const tempatBerangkat = formData.tempatBerangkat || 'Jember';
+  const tempatBerangkat = (formData.tempatBerangkat || 'Jember').trim();
+  const tempatTujuan = (formData.kotaTujuan || '-').trim();
+  const tujuanVisum = (formData.tujuanLengkap || formData.kotaTujuan || '').trim();
+  const pembebananInstansi = formatPrefixLetter(
+    'a',
+    formData.pembebananAnggaranInstansi || 'Kantor Kementerian Agama Kab. Jember'
+  );
 
-  const pageClass = isExportHost
-    ? 'spd-page-a4 bg-white text-black px-[14mm] py-[11mm] w-[210mm] min-h-[297mm] text-[10pt] leading-[1.28]'
-    : 'spd-page-a4 bg-white text-black px-8 py-6 sm:px-10 sm:py-7 shadow-lg border border-slate-300 text-[9.5pt] leading-[1.28] min-h-[1040px]';
+  const isDenseFollowers = followers.length >= 4;
+  const page1Class = isExportHost
+    ? 'spd-page-a4 bg-white text-black px-[15mm] py-[13mm] w-[210mm] h-[297mm] flex flex-col text-[9.5pt] leading-[1.25] box-border'
+    : 'spd-page-a4 bg-white text-black px-8 py-6 sm:px-[14mm] sm:py-[12mm] shadow-lg border border-slate-300 text-[9.2pt] leading-[1.25] min-h-[1080px] flex flex-col box-border';
+
+  const page2Class = isExportHost
+    ? 'spd-page-a4 bg-white text-black px-[15mm] py-[13mm] w-[210mm] h-[297mm] flex flex-col text-[9pt] leading-[1.2] box-border'
+    : 'spd-page-a4 bg-white text-black px-8 py-6 sm:px-[14mm] sm:py-[12mm] shadow-lg border border-slate-300 text-[8.8pt] leading-[1.2] min-h-[1080px] flex flex-col box-border';
 
   const serifStyle: React.CSSProperties = {
     fontFamily: '"Times New Roman", Times, serif',
   };
+
+  const followerEmptyMinH =
+    followers.length === 0 ? 'min-h-[130px]' : isDenseFollowers ? '' : 'min-h-[115px]';
 
   return (
     <>
       {/* ========================================================= */}
       {/* HALAMAN 1 (MUKA): SURAT PERJALANAN DINAS (SPD)            */}
       {/* ========================================================= */}
-      <div className={pageClass} style={serifStyle}>
-        {/* TOP HEADER (TABEL TANPA GARIS) */}
-        <div className="grid grid-cols-[1.25fr_1fr] gap-4 pb-2">
-          <div className="text-[9.5pt] font-bold leading-snug">
+      <div className={page1Class} style={serifStyle}>
+        {/* TOP HEADER (2 KOLOM TANPA GARIS) */}
+        <div className="grid grid-cols-[1.15fr_1fr] gap-4 pb-1.5">
+          <div className="text-[9pt] leading-[1.28]">
             <div>KEMENTERIAN NEGARA / LEMBAGA :</div>
             <div>KANTOR KEMENTERIAN AGAMA KABUPATEN JEMBER</div>
           </div>
-          <table className="w-full text-[9.5pt] leading-snug border-collapse">
+          <table className="w-full text-[9pt] leading-[1.28] border-collapse">
             <tbody>
               <tr>
                 <td className="w-[74px] align-top">Lembar Ke</td>
@@ -98,8 +115,8 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
               <tr>
                 <td className="align-top">Nomor</td>
                 <td className="text-center align-top">:</td>
-                <td className="font-semibold align-top">
-                  {formData.nomorSpd || ''}
+                <td className="align-top whitespace-pre-wrap">
+                  {formattedNomorSpd}
                 </td>
               </tr>
             </tbody>
@@ -107,12 +124,16 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
         </div>
 
         {/* JUDUL TENGAH */}
-        <div className="text-center font-bold text-[11.5pt] mt-2 mb-3 tracking-wide">
+        <div className="text-center font-bold text-[11pt] mt-2 mb-2.5 tracking-wide">
           SURAT PERJALANAN DINAS (SPD)
         </div>
 
         {/* TABEL UTAMA BERBINGKAI RESMI (10 POIN) */}
-        <table className="w-full border-collapse border border-black text-[9.5pt] leading-[1.24]">
+        <table
+          className={`w-full border-collapse border border-black ${
+            isDenseFollowers ? 'text-[9pt] leading-[1.2]' : 'text-[9.5pt] leading-[1.24]'
+          }`}
+        >
           <colgroup>
             <col style={{ width: '5%' }} />
             <col style={{ width: '41%' }} />
@@ -122,66 +143,72 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
           <tbody>
             {/* 1 */}
             <tr>
-              <td className="border border-black px-1.5 py-1 text-center align-top">
+              <td className="border border-black px-1.5 py-1.5 text-center align-top">
                 1
               </td>
-              <td className="border border-black px-2 py-1 align-top">
+              <td className="border border-black px-2 py-1.5 align-top">
                 Pejabat Pembuat Komitmen
               </td>
-              <td colSpan={2} className="border border-black px-2 py-1 align-top">
+              <td colSpan={2} className="border border-black px-2 py-1.5 align-top">
                 {ppkName}
               </td>
             </tr>
 
             {/* 2 */}
             <tr>
-              <td className="border border-black px-1.5 py-1 text-center align-top">
+              <td className="border border-black px-1.5 py-1.5 text-center align-top">
                 2
               </td>
-              <td className="border border-black px-2 py-1 align-top">
+              <td className="border border-black px-2 py-1.5 align-top">
                 Nama/NIP Pegawai yang melaksanakan perjalanan dinas
               </td>
-              <td colSpan={2} className="border border-black px-2 py-1 align-top">
-                <div className="font-bold">{pegawaiTarget.nama || '-'}</div>
+              <td colSpan={2} className="border border-black px-2 py-1.5 align-top">
+                <div>{pegawaiTarget.nama || '-'}</div>
                 <div>/ {pegawaiTarget.nip || '-'}</div>
               </td>
             </tr>
 
-            {/* 3a & 3b */}
+            {/* 3a & 3b (tanpa garis horizontal pemisah di antara 3a dan 3b) */}
             <tr>
               <td
                 rowSpan={2}
-                className="border border-black px-1.5 py-1 text-center align-top"
+                className="border border-black px-1.5 py-1.5 text-center align-top"
               >
                 3
               </td>
-              <td className="border border-black px-2 py-1 align-top">
+              <td className="border border-black border-b-0 px-2 pt-1.5 pb-1 align-top">
                 a. Jabatan/Instansi
               </td>
-              <td colSpan={2} className="border border-black px-2 py-1 align-top">
+              <td
+                colSpan={2}
+                className="border border-black border-b-0 px-2 pt-1.5 pb-1 align-top"
+              >
                 {pegawaiTarget.jabatan || '-'}
               </td>
             </tr>
             <tr>
-              <td className="border border-black px-2 py-1 align-top">
+              <td className="border border-black border-t-0 px-2 pt-1 pb-1.5 align-top">
                 b. Tingkat Biaya Perjalanan Dinas
               </td>
-              <td colSpan={2} className="border border-black px-2 py-1 align-top">
+              <td
+                colSpan={2}
+                className="border border-black border-t-0 px-2 pt-1 pb-1.5 align-top"
+              >
                 {formData.tingkatBiaya || 'Tingkat C'}
               </td>
             </tr>
 
             {/* 4 */}
             <tr>
-              <td className="border border-black px-1.5 py-1 text-center align-top">
+              <td className="border border-black px-1.5 py-1.5 text-center align-top">
                 4
               </td>
-              <td className="border border-black px-2 py-1 align-top">
+              <td className="border border-black px-2 py-1.5 align-top">
                 Maksud Perjalanan Dinas
               </td>
               <td
                 colSpan={2}
-                className="border border-black px-2 py-1 align-top text-justify"
+                className="border border-black px-2 py-1.5 align-top text-justify"
               >
                 {formData.maksudPerjalanan || '-'}
               </td>
@@ -189,70 +216,85 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
 
             {/* 5 */}
             <tr>
-              <td className="border border-black px-1.5 py-1 text-center align-top">
+              <td className="border border-black px-1.5 py-1.5 text-center align-top">
                 5
               </td>
-              <td className="border border-black px-2 py-1 align-top">
+              <td className="border border-black px-2 py-1.5 align-top">
                 Alat angkutan yang dipergunakan
               </td>
-              <td colSpan={2} className="border border-black px-2 py-1 align-top">
+              <td colSpan={2} className="border border-black px-2 py-1.5 align-top">
                 {formData.alatAngkutan || 'Kendaraan Umum /Darat'}
               </td>
             </tr>
 
-            {/* 6a & 6b */}
+            {/* 6a & 6b (tanpa garis horizontal pemisah di antara 6a dan 6b) */}
             <tr>
               <td
                 rowSpan={2}
-                className="border border-black px-1.5 py-1 text-center align-top"
+                className="border border-black px-1.5 py-1.5 text-center align-top"
               >
                 6
               </td>
-              <td className="border border-black px-2 py-1 align-top">
+              <td className="border border-black border-b-0 px-2 pt-1.5 pb-0.5 align-top">
                 a. Tempat berangkat
               </td>
-              <td colSpan={2} className="border border-black px-2 py-1 align-top">
-                {tempatBerangkat}
+              <td
+                colSpan={2}
+                className="border border-black border-b-0 px-2 pt-1.5 pb-0.5 align-top"
+              >
+                {formatPrefixLetter('a', tempatBerangkat)}
               </td>
             </tr>
             <tr>
-              <td className="border border-black px-2 py-1 align-top">
+              <td className="border border-black border-t-0 px-2 pt-0.5 pb-1.5 align-top">
                 b. Tempat tujuan
               </td>
-              <td colSpan={2} className="border border-black px-2 py-1 align-top">
-                {formData.kotaTujuan || '-'}
+              <td
+                colSpan={2}
+                className="border border-black border-t-0 px-2 pt-0.5 pb-1.5 align-top"
+              >
+                {formatPrefixLetter('b', tempatTujuan)}
               </td>
             </tr>
 
-            {/* 7a, 7b, 7c */}
+            {/* 7a, 7b, 7c (tanpa garis horizontal pemisah di antara 7a, 7b, 7c) */}
             <tr>
               <td
                 rowSpan={3}
-                className="border border-black px-1.5 py-1 text-center align-top"
+                className="border border-black px-1.5 py-1.5 text-center align-top"
               >
                 7
               </td>
-              <td className="border border-black px-2 py-1 align-top">
+              <td className="border border-black border-b-0 px-2 pt-1.5 pb-0.5 align-top">
                 a. Lamanya Perjalanan Dinas
               </td>
-              <td colSpan={2} className="border border-black px-2 py-1 align-top">
-                {jumlahHari} Hari
+              <td
+                colSpan={2}
+                className="border border-black border-b-0 px-2 pt-1.5 pb-0.5 align-top"
+              >
+                {formatPrefixLetter('a', `${jumlahHari} Hari`)}
               </td>
             </tr>
             <tr>
-              <td className="border border-black px-2 py-1 align-top">
+              <td className="border border-black border-t-0 border-b-0 px-2 py-0.5 align-top">
                 b. Tanggal berangkat
               </td>
-              <td colSpan={2} className="border border-black px-2 py-1 align-top">
-                {tglBerangkatIndo}
+              <td
+                colSpan={2}
+                className="border border-black border-t-0 border-b-0 px-2 py-0.5 align-top"
+              >
+                {formatPrefixLetter('b', tglBerangkatIndo)}
               </td>
             </tr>
             <tr>
-              <td className="border border-black px-2 py-1 align-top">
+              <td className="border border-black border-t-0 px-2 pt-0.5 pb-1.5 align-top">
                 c. Tanggal harus kembali/tiba di tempat baru*)
               </td>
-              <td colSpan={2} className="border border-black px-2 py-1 align-top">
-                {tglKembaliIndo}
+              <td
+                colSpan={2}
+                className="border border-black border-t-0 px-2 pt-0.5 pb-1.5 align-top"
+              >
+                {formatPrefixLetter('c', tglKembaliIndo)}
               </td>
             </tr>
 
@@ -260,78 +302,87 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
             <tr>
               <td
                 rowSpan={2}
-                className="border border-black px-1.5 py-1 text-center align-top"
+                className="border border-black px-1.5 py-1.5 text-center align-top"
               >
                 8
               </td>
-              <td className="border border-black px-2 py-1 align-top">
+              <td className="border border-black px-2 py-1.5 align-top">
                 Pengikut : Nama
               </td>
-              <td className="border border-black px-2 py-1 text-center align-top">
+              <td className="border border-black px-2 py-1.5 text-center align-top">
                 Tanggal Lahir
               </td>
-              <td className="border border-black px-2 py-1 text-center align-top">
+              <td className="border border-black px-2 py-1.5 text-center align-top">
                 Keterangan
               </td>
             </tr>
             <tr>
               <td className="border border-black px-2 py-1.5 align-top">
-                {followers.length > 0 ? (
-                  <div className="space-y-0.5">
-                    {followers.map((f, idx) => (
-                      <div key={f.id || idx}>
-                        {f.nama || '-'}&nbsp;&nbsp;/{f.nip || '-'}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="min-h-[30px]" />
-                )}
+                <div className={followerEmptyMinH}>
+                  {followers.length > 0 && (
+                    <div className="space-y-1">
+                      {followers.map((f, idx) => (
+                        <div key={f.id || idx}>
+                          <div>{f.nama || '-'}</div>
+                          <div>/ {f.nip || '-'}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </td>
               <td className="border border-black px-2 py-1.5 align-top" />
               <td className="border border-black px-2 py-1.5 align-top" />
             </tr>
 
-            {/* 9. Pembebanan Anggaran */}
+            {/* 9. Pembebanan Anggaran (tanpa garis horizontal di dalam poin 9) */}
             <tr>
               <td
                 rowSpan={3}
-                className="border border-black px-1.5 py-1 text-center align-top"
+                className="border border-black px-1.5 py-1.5 text-center align-top"
               >
                 9
               </td>
-              <td className="border border-black px-2 py-1 align-top">
+              <td className="border border-black border-b-0 px-2 pt-1.5 pb-0.5 align-top">
                 Pembebanan Anggaran
               </td>
-              <td colSpan={2} className="border border-black px-2 py-1 align-top" />
+              <td
+                colSpan={2}
+                className="border border-black border-b-0 px-2 pt-1.5 pb-0.5 align-top"
+              />
             </tr>
             <tr>
-              <td className="border border-black px-2 py-1 align-top">
+              <td className="border border-black border-t-0 border-b-0 px-2 py-0.5 align-top">
                 a. Instansi
               </td>
-              <td colSpan={2} className="border border-black px-2 py-1 align-top">
-                {formData.pembebananAnggaranInstansi ||
-                  'a. Kantor Kementerian Agama Kab. Jember'}
+              <td
+                colSpan={2}
+                className="border border-black border-t-0 border-b-0 px-2 py-0.5 align-top"
+              >
+                {pembebananInstansi}
               </td>
             </tr>
             <tr>
-              <td className="border border-black px-2 py-1 align-top">
+              <td className="border border-black border-t-0 px-2 pt-0.5 pb-1.5 align-top">
                 b. Akun
               </td>
-              <td colSpan={2} className="border border-black px-2 py-1 align-top">
+              <td
+                colSpan={2}
+                className="border border-black border-t-0 px-2 pt-0.5 pb-1.5 align-top"
+              >
                 {formattedAkun}
               </td>
             </tr>
 
             {/* 10. Keterangan lain-lain */}
             <tr>
-              <td className="border border-black px-1.5 py-1 text-center align-top">
+              <td className="border border-black px-1.5 py-1.5 text-center align-top">
                 10
               </td>
-              <td className="border border-black px-2 py-1 align-top">
+              <td className="border border-black px-2 py-1.5 align-top">
                 Keterangan lain-lain
               </td>
-              <td colSpan={2} className="border border-black px-2 py-1 align-top">
+              <td colSpan={2} className="border border-black px-2 py-1.5 align-top">
                 {cleanKeterangan}
               </td>
             </tr>
@@ -339,26 +390,26 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
         </table>
 
         {/* BLOK TTD HALAMAN 1 */}
-        <div className="grid grid-cols-[1.08fr_1fr] gap-4 mt-4 text-[9.5pt] leading-[1.3]">
-          <div>Coret yang tidak perlu</div>
+        <div className="grid grid-cols-[1.08fr_1fr] gap-4 mt-5 text-[9pt] leading-[1.3]">
+          <div className="pl-7">Coret yang tidak perlu</div>
           <div>
             <div>Dikeluarkan di {formData.tempatDikeluarkan || 'Jember'}</div>
             <div>Tanggal, {tglSpdIndo}</div>
             <div>Pejabat Pembuat Komitmen</div>
-            <div className="min-h-[46pt]" />
-            <div className="font-bold">{ppkName}</div>
+            <div className={isDenseFollowers ? 'h-[38pt]' : 'h-[48pt]'} />
+            <div>{ppkName}</div>
           </div>
         </div>
       </div>
 
       {/* ========================================================= */}
-      {/* HALAMAN 2 (BELAKANG - TANPA JUDUL VISUM)                  */}
+      {/* HALAMAN 2 (BELAKANG - LEMBAR VISUM PENUH 1 HALAMAN A4)    */}
       {/* ========================================================= */}
       <div
-        className={pageClass}
+        className={page2Class}
         style={{ ...serifStyle, pageBreakBefore: 'always' }}
       >
-        <table className="w-full border-collapse border border-black text-[9.2pt] leading-[1.22]">
+        <table className="w-full flex-1 h-full border-collapse border border-black text-[8.8pt] leading-[1.2]">
           <colgroup>
             <col style={{ width: '50%' }} />
             <col style={{ width: '50%' }} />
@@ -366,21 +417,39 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
           <tbody>
             {/* BLOK I */}
             <tr>
-              <td className="border border-black px-2.5 py-1.5 align-top" />
-              <td className="border border-black px-2.5 py-1.5 align-top">
-                <div>I. Berangkat dari : {tempatBerangkat}</div>
-                <div className="pl-3.5 text-[8.8pt]">(Tempat Kedudukan)</div>
-                <div className="pl-3.5">
-                  Ke : {formData.tujuanLengkap || formData.kotaTujuan || ''}
-                </div>
-                <div className="pl-3.5">
-                  Pada Tanggal : {tglBerangkatIndo}
-                </div>
-                <div className="pl-3.5">Kepala Kantor Kementerian Agama</div>
-                <div className="pl-3.5">Kabupaten Jember</div>
-                <div className="h-[34pt]" />
-                <div className="pl-3.5 font-bold">
-                  {formData.namaKepalaKantor || 'Dr. SANTOSO, S.Ag, M.Pd.'}
+              <td className="border border-black px-2.5 py-2 align-top" />
+              <td className="border border-black px-2.5 py-2 align-top">
+                <div className="flex flex-col justify-between h-full">
+                  <div>
+                    <div className="grid grid-cols-[18px_118px_12px_1fr]">
+                      <span>I.</span>
+                      <span>Berangkat dari</span>
+                      <span className="text-center">:</span>
+                      <span>{tempatBerangkat}</span>
+                    </div>
+                    <div className="pl-[18px] text-[8.4pt]">
+                      (Tempat Kedudukan)
+                    </div>
+                    <div className="grid grid-cols-[18px_118px_12px_1fr]">
+                      <span />
+                      <span>Ke</span>
+                      <span className="text-center">:</span>
+                      <span>{tujuanVisum}</span>
+                    </div>
+                    <div className="grid grid-cols-[18px_118px_12px_1fr]">
+                      <span />
+                      <span>Pada Tanggal</span>
+                      <span className="text-center">:</span>
+                      <span>{tglBerangkatIndo}</span>
+                    </div>
+                    <div className="pl-[18px] mt-1.5">
+                      <div>Kepala Kantor Kementerian Agama</div>
+                      <div>Kabupaten Jember</div>
+                    </div>
+                  </div>
+                  <div className="pl-[18px] pt-[46pt]">
+                    {formData.namaKepalaKantor || 'Dr. SANTOSO, S.Ag, M.Pd.'}
+                  </div>
                 </div>
               </td>
             </tr>
@@ -388,62 +457,116 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
             {/* BLOK II, III, IV, V (KOSONG UNTUK STEMPEL INSTANSI TUJUAN) */}
             {(['II', 'III', 'IV', 'V'] as const).map((roman) => (
               <tr key={roman}>
-                <td className="border border-black px-2.5 py-1.5 align-top">
-                  <div>{roman}. Tiba di :</div>
-                  <div className="pl-4">Pada Tanggal :</div>
-                  <div className="pl-4">Kepala</div>
-                  <div className="h-[28pt]" />
-                  <div className="pl-4">
-                    (........................................................................)
+                <td className="border border-black px-2.5 py-2 align-top">
+                  <div className="flex flex-col justify-between h-full">
+                    <div>
+                      <div className="grid grid-cols-[24px_92px_12px_1fr]">
+                        <span>{roman}.</span>
+                        <span>Tiba di</span>
+                        <span className="text-center">:</span>
+                        <span />
+                      </div>
+                      <div className="grid grid-cols-[24px_92px_12px_1fr]">
+                        <span />
+                        <span>Pada Tanggal</span>
+                        <span className="text-center">:</span>
+                        <span />
+                      </div>
+                      <div className="pl-[24px]">Kepala</div>
+                    </div>
+                    <div className="pl-[24px] pt-[38pt]">
+                      (...............................................................................)
+                    </div>
                   </div>
                 </td>
-                <td className="border border-black px-2.5 py-1.5 align-top">
-                  <div>Berangkat dari :</div>
-                  <div>Ke :</div>
-                  <div>Pada Tanggal :</div>
-                  <div>Kepala</div>
-                  <div className="h-[24pt]" />
-                  <div>
-                    (........................................................................)
+                <td className="border border-black px-2.5 py-2 align-top">
+                  <div className="flex flex-col justify-between h-full">
+                    <div>
+                      <div className="grid grid-cols-[105px_12px_1fr]">
+                        <span>Berangkat dari</span>
+                        <span className="text-center">:</span>
+                        <span />
+                      </div>
+                      <div className="grid grid-cols-[105px_12px_1fr]">
+                        <span>Ke</span>
+                        <span className="text-center">:</span>
+                        <span />
+                      </div>
+                      <div className="grid grid-cols-[105px_12px_1fr]">
+                        <span>Pada Tanggal</span>
+                        <span className="text-center">:</span>
+                        <span />
+                      </div>
+                      <div>Kepala</div>
+                    </div>
+                    <div className="pt-[32pt]">
+                      (..............................................................................)
+                    </div>
                   </div>
                 </td>
               </tr>
             ))}
 
-            {/* BLOK VI (PENGESAHAN KEMBALI OLEH PPK - HANYA NAMA TANPA NIP) */}
+            {/* BLOK VI (PENGESAHAN KEMBALI OLEH PPK - HANYA NAMA TANPA NIP & GELAR) */}
             <tr>
-              <td className="border border-black px-2.5 py-1.5 align-top">
-                <div>VI. Tiba di :</div>
-                <div className="pl-5 text-[8.8pt]">(Tempat Kedudukan)</div>
-                <div className="pl-5">Pada Tanggal :</div>
-                <div className="pl-5">Pejabat Pembuat Komitmen</div>
-                <div className="h-[34pt]" />
-                <div className="pl-5 font-bold">{ppkName}</div>
-              </td>
-              <td className="border border-black px-2.5 py-1.5 align-top">
-                <div className="text-[8.8pt] text-justify leading-[1.2]">
-                  Telah diperiksa dengan keterangan bahwa perjalanan tersebut
-                  atas perintahnya dan semata-mata untuk kepentingan jabatan
-                  dalam waktu yang sesingkat-singkatnya.
+              <td className="border border-black px-2.5 py-2 align-top">
+                <div className="flex flex-col justify-between h-full">
+                  <div>
+                    <div className="grid grid-cols-[24px_118px_12px_1fr]">
+                      <span>VI.</span>
+                      <span>Tiba di</span>
+                      <span className="text-center">:</span>
+                      <span />
+                    </div>
+                    <div className="pl-[24px] text-[8.4pt]">
+                      (Tempat Kedudukan)
+                    </div>
+                    <div className="grid grid-cols-[24px_118px_12px_1fr]">
+                      <span />
+                      <span>Pada Tanggal</span>
+                      <span className="text-center">:</span>
+                      <span />
+                    </div>
+                    <div className="pl-[24px] mt-1">
+                      Pejabat Pembuat Komitmen
+                    </div>
+                  </div>
+                  <div className="pl-[24px] pt-[42pt]">{ppkName}</div>
                 </div>
-                <div className="mt-1">Pejabat Pembuat Komitmen</div>
-                <div className="h-[30pt]" />
-                <div className="font-bold">{ppkName}</div>
+              </td>
+              <td className="border border-black px-2.5 py-2 align-top">
+                <div className="flex flex-col justify-between h-full">
+                  <div>
+                    <div className="text-justify leading-[1.2]">
+                      Telah diperiksa dengan keterangan bahwa perjalanan
+                      tersebut atas perintahnya dan semata-mata untuk kepentingan
+                      jabatan dalam waktu yang sesingkat-singkatnya.
+                    </div>
+                    <div className="mt-1">Pejabat Pembuat Komitmen</div>
+                  </div>
+                  <div className="pt-[40pt]">{ppkName}</div>
+                </div>
               </td>
             </tr>
 
             {/* BLOK VII */}
             <tr>
-              <td colSpan={2} className="border border-black px-2.5 py-1.5 align-top">
+              <td
+                colSpan={2}
+                className="border border-black px-2.5 py-1.5 align-top h-[24px]"
+              >
                 <div>VII. Catatan Lain-lain</div>
               </td>
             </tr>
 
             {/* BLOK VIII */}
             <tr>
-              <td colSpan={2} className="border border-black px-2.5 py-1.5 align-top">
+              <td
+                colSpan={2}
+                className="border border-black px-2.5 py-1.5 align-top"
+              >
                 <div className="font-bold">VIII. PERHATIAN</div>
-                <div className="text-[8.6pt] text-justify leading-[1.22] mt-0.5">
+                <div className="pl-6 text-[8.3pt] text-justify leading-[1.2] mt-0.5">
                   PPK yang menerbitkan SPD, pegawai yang melakukan perjalanan
                   dinas, para pejabat yang mengesahkan tanggal berangkat/tiba,
                   serta bendahara pengeluaran bertanggungjawab berdasarkan
@@ -493,6 +616,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
       setFormData((prev) => ({
         ...prev,
         ppkMode: 'manual',
+        ppkNama: prev.ppkMode === 'manual' ? prev.ppkNama : '',
         ppkNip: '',
       }));
     } else {
@@ -803,7 +927,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
                     onChange={() => handlePpkPresetChange('manual')}
                     className="mt-0.5 text-[#0B5D3B] focus:ring-[#0B5D3B]"
                   />
-                  <span>Isi Manual Nama PPK Lainnya...</span>
+                  <span>Diinput sendiri</span>
                 </label>
               </div>
 
@@ -822,7 +946,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
                         ppkNip: '',
                       }))
                     }
-                    placeholder="Contoh: Ahmad Fauzi"
+                    placeholder="Ketik Nama PPK tanpa NIP & gelar..."
                     className="w-full px-2.5 py-1.5 text-xs st-input border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 focus:border-[#0B5D3B]"
                   />
                 </div>
@@ -927,7 +1051,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-medium st-text-secondary mb-1">
-                    Kota Tujuan (Poin 6b Muka)
+                    Tempat Tujuan (Poin 6b Muka)
                   </label>
                   <input
                     type="text"
@@ -938,7 +1062,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
                         kotaTujuan: e.target.value,
                       }))
                     }
-                    placeholder="Contoh: di Surabaya"
+                    placeholder="Contoh: PrimeBiz Hotel Surabaya"
                     className="w-full px-2.5 py-1.5 text-xs st-input border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 focus:border-[#0B5D3B]"
                   />
                 </div>
@@ -955,7 +1079,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
                         tujuanLengkap: e.target.value,
                       }))
                     }
-                    placeholder="Contoh: di Gedung Arsip Universitas Airlangga Surabaya"
+                    placeholder="Contoh: PrimeBiz Hotel Surabaya"
                     className="w-full px-2.5 py-1.5 text-xs st-input border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 focus:border-[#0B5D3B]"
                   />
                 </div>
