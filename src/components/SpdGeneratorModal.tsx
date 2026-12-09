@@ -74,12 +74,12 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
 
   const isDenseFollowers = followers.length >= 4;
   const page1Class = isExportHost
-    ? 'spd-page-a4 bg-white text-black px-[15mm] py-[13mm] w-[210mm] h-[297mm] flex flex-col text-[9.5pt] leading-[1.25] box-border'
-    : 'spd-page-a4 bg-white text-black px-8 py-6 sm:px-[14mm] sm:py-[12mm] shadow-lg border border-slate-300 text-[9.2pt] leading-[1.25] min-h-[1080px] flex flex-col box-border';
+    ? 'spd-page-a4 bg-white text-black px-[12.7mm] py-[10mm] w-[210mm] h-[297mm] flex flex-col text-[9.5pt] leading-[1.24] box-border'
+    : 'spd-page-a4 bg-white text-black px-8 py-6 sm:px-[12.7mm] sm:py-[10mm] shadow-lg border border-slate-300 text-[9.2pt] leading-[1.24] min-h-[1080px] flex flex-col box-border';
 
   const page2Class = isExportHost
-    ? 'spd-page-a4 bg-white text-black px-[15mm] py-[13mm] w-[210mm] h-[297mm] flex flex-col text-[9pt] leading-[1.2] box-border'
-    : 'spd-page-a4 bg-white text-black px-8 py-6 sm:px-[14mm] sm:py-[12mm] shadow-lg border border-slate-300 text-[8.8pt] leading-[1.2] min-h-[1080px] flex flex-col box-border';
+    ? 'spd-page-a4 bg-white text-black px-[12.7mm] py-[10mm] w-[210mm] h-[297mm] flex flex-col text-[9.2pt] leading-[1.2] box-border'
+    : 'spd-page-a4 bg-white text-black px-8 py-6 sm:px-[12.7mm] sm:py-[10mm] shadow-lg border border-slate-300 text-[9pt] leading-[1.2] min-h-[1080px] flex flex-col box-border';
 
   const serifStyle: React.CSSProperties = {
     fontFamily: '"Times New Roman", Times, serif',
@@ -409,7 +409,7 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
         className={page2Class}
         style={{ ...serifStyle, pageBreakBefore: 'always' }}
       >
-        <table className="w-full flex-1 h-full border-collapse border border-black text-[8.8pt] leading-[1.2]">
+        <table className="w-full flex-1 h-full border-collapse border border-black text-[9.2pt] leading-[1.2]">
           <colgroup>
             <col style={{ width: '50%' }} />
             <col style={{ width: '50%' }} />
@@ -417,8 +417,8 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
           <tbody>
             {/* BLOK I */}
             <tr>
-              <td className="border border-black px-2.5 py-2 align-top" />
-              <td className="border border-black px-2.5 py-2 align-top">
+              <td className="border border-black px-2 py-1.5 align-top" />
+              <td className="border border-black px-2 py-1.5 align-top">
                 <div className="flex flex-col justify-between h-full">
                   <div>
                     <div className="grid grid-cols-[18px_118px_12px_1fr]">
@@ -427,7 +427,7 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
                       <span className="text-center">:</span>
                       <span>{tempatBerangkat}</span>
                     </div>
-                    <div className="pl-[18px] text-[8.4pt]">
+                    <div className="pl-[18px] text-[8.8pt]">
                       (Tempat Kedudukan)
                     </div>
                     <div className="grid grid-cols-[18px_118px_12px_1fr]">
@@ -442,12 +442,12 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
                       <span className="text-center">:</span>
                       <span>{tglBerangkatIndo}</span>
                     </div>
-                    <div className="pl-[18px] mt-1.5">
+                    <div className="pl-[18px] mt-1">
                       <div>Kepala Kantor Kementerian Agama</div>
                       <div>Kabupaten Jember</div>
                     </div>
                   </div>
-                  <div className="pl-[18px] pt-[46pt]">
+                  <div className="pl-[18px] pt-[28pt]">
                     {formData.namaKepalaKantor || 'Dr. SANTOSO, S.Ag, M.Pd.'}
                   </div>
                 </div>
@@ -457,7 +457,7 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
             {/* BLOK II, III, IV, V (KOSONG UNTUK STEMPEL INSTANSI TUJUAN) */}
             {(['II', 'III', 'IV', 'V'] as const).map((roman) => (
               <tr key={roman}>
-                <td className="border border-black px-2.5 py-2 align-top">
+                <td className="border border-black px-2 py-1.5 align-top">
                   <div className="flex flex-col justify-between h-full">
                     <div>
                       <div className="grid grid-cols-[24px_92px_12px_1fr]">
@@ -474,12 +474,12 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
                       </div>
                       <div className="pl-[24px]">Kepala</div>
                     </div>
-                    <div className="pl-[24px] pt-[38pt]">
+                    <div className="pl-[24px] pt-[26pt]">
                       (...............................................................................)
                     </div>
                   </div>
                 </td>
-                <td className="border border-black px-2.5 py-2 align-top">
+                <td className="border border-black px-2 py-1.5 align-top">
                   <div className="flex flex-col justify-between h-full">
                     <div>
                       <div className="grid grid-cols-[105px_12px_1fr]">
@@ -499,7 +499,7 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
                       </div>
                       <div>Kepala</div>
                     </div>
-                    <div className="pt-[32pt]">
+                    <div className="pt-[24pt]">
                       (..............................................................................)
                     </div>
                   </div>
@@ -509,7 +509,7 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
 
             {/* BLOK VI (PENGESAHAN KEMBALI OLEH PPK - HANYA NAMA TANPA NIP & GELAR) */}
             <tr>
-              <td className="border border-black px-2.5 py-2 align-top">
+              <td className="border border-black px-2 py-1.5 align-top">
                 <div className="flex flex-col justify-between h-full">
                   <div>
                     <div className="grid grid-cols-[24px_118px_12px_1fr]">
@@ -518,7 +518,7 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
                       <span className="text-center">:</span>
                       <span />
                     </div>
-                    <div className="pl-[24px] text-[8.4pt]">
+                    <div className="pl-[24px] text-[8.8pt]">
                       (Tempat Kedudukan)
                     </div>
                     <div className="grid grid-cols-[24px_118px_12px_1fr]">
@@ -531,10 +531,10 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
                       Pejabat Pembuat Komitmen
                     </div>
                   </div>
-                  <div className="pl-[24px] pt-[42pt]">{ppkName}</div>
+                  <div className="pl-[24px] pt-[28pt]">{ppkName}</div>
                 </div>
               </td>
-              <td className="border border-black px-2.5 py-2 align-top">
+              <td className="border border-black px-2 py-1.5 align-top">
                 <div className="flex flex-col justify-between h-full">
                   <div>
                     <div className="text-justify leading-[1.2]">
@@ -544,7 +544,7 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
                     </div>
                     <div className="mt-1">Pejabat Pembuat Komitmen</div>
                   </div>
-                  <div className="pt-[40pt]">{ppkName}</div>
+                  <div className="pt-[28pt]">{ppkName}</div>
                 </div>
               </td>
             </tr>
@@ -553,7 +553,7 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
             <tr>
               <td
                 colSpan={2}
-                className="border border-black px-2.5 py-1.5 align-top h-[24px]"
+                className="border border-black px-2 py-1 align-top h-[22px]"
               >
                 <div>VII. Catatan Lain-lain</div>
               </td>
@@ -563,10 +563,10 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
             <tr>
               <td
                 colSpan={2}
-                className="border border-black px-2.5 py-1.5 align-top"
+                className="border border-black px-2 py-1.5 align-top"
               >
                 <div className="font-bold">VIII. PERHATIAN</div>
-                <div className="pl-6 text-[8.3pt] text-justify leading-[1.2] mt-0.5">
+                <div className="pl-6 text-[8.5pt] text-justify leading-[1.2] mt-0.5">
                   PPK yang menerbitkan SPD, pegawai yang melakukan perjalanan
                   dinas, para pejabat yang mengesahkan tanggal berangkat/tiba,
                   serta bendahara pengeluaran bertanggungjawab berdasarkan

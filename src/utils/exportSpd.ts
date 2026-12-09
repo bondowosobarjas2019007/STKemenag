@@ -6,10 +6,12 @@ import {
   Packer,
   PageBreak,
   Paragraph,
+  Tab,
   Table,
   TableCell,
   TableLayoutType,
   TableRow,
+  TabStopType,
   TextRun,
   VerticalMergeType,
   WidthType,
@@ -21,7 +23,7 @@ import { exportA4ElementsToPdf } from './exportPdf';
 const FONT = 'Times New Roman';
 const SIZE_TITLE = 22; // 11pt
 const SIZE_REGULAR = 19; // 9.5pt
-const SIZE_COMPACT = 18; // 9pt
+const SIZE_COMPACT = 19; // 9.5pt
 const SIZE_SMALL = 17; // 8.5pt
 
 const BORDER_LINE = { style: BorderStyle.SINGLE, size: 6, color: '000000' };
@@ -63,50 +65,50 @@ const BORDER_GROUP_BOTTOM = {
 };
 
 const CELL_MARGINS_PAGE1 = {
-  top: 48,
-  bottom: 48,
-  left: 95,
-  right: 95,
+  top: 44,
+  bottom: 44,
+  left: 90,
+  right: 90,
 };
 
 const CELL_MARGINS_PAGE1_GROUP_TOP = {
-  top: 48,
-  bottom: 24,
-  left: 95,
-  right: 95,
+  top: 44,
+  bottom: 22,
+  left: 90,
+  right: 90,
 };
 
 const CELL_MARGINS_PAGE1_GROUP_MID = {
-  top: 22,
-  bottom: 22,
-  left: 95,
-  right: 95,
+  top: 20,
+  bottom: 20,
+  left: 90,
+  right: 90,
 };
 
 const CELL_MARGINS_PAGE1_GROUP_BOTTOM = {
-  top: 24,
-  bottom: 48,
-  left: 95,
-  right: 95,
+  top: 22,
+  bottom: 44,
+  left: 90,
+  right: 90,
 };
 
 const CELL_MARGINS_PAGE2 = {
-  top: 60,
-  bottom: 50,
-  left: 110,
-  right: 110,
+  top: 40,
+  bottom: 40,
+  left: 80,
+  right: 80,
+};
+
+const CELL_MARGINS_PAGE2_COMPACT = {
+  top: 45,
+  bottom: 45,
+  left: 80,
+  right: 80,
 };
 
 const CELL_MARGINS_NONE = {
   top: 10,
   bottom: 10,
-  left: 0,
-  right: 0,
-};
-
-const CELL_MARGINS_ZERO = {
-  top: 0,
-  bottom: 0,
   left: 0,
   right: 0,
 };
@@ -121,6 +123,15 @@ function run(
     size: opts.size ?? SIZE_REGULAR,
     bold: opts.bold,
     italics: opts.italics,
+    color: '000000',
+  });
+}
+
+function tabRun(size = SIZE_COMPACT) {
+  return new TextRun({
+    children: [new Tab()],
+    font: FONT,
+    size,
     color: '000000',
   });
 }
@@ -147,6 +158,53 @@ function p(
       line: opts.line ?? 225,
     },
     children: [run(text, opts)],
+  });
+}
+
+function tabLine(
+  opts: {
+    prefix?: string;
+    label: string;
+    value?: string;
+    showColon?: boolean;
+    indentLeft?: number;
+    prefixTabPos?: number;
+    colonTabPos: number;
+    size?: number;
+    before?: number;
+    after?: number;
+    line?: number;
+  }
+) {
+  const size = opts.size ?? SIZE_COMPACT;
+  const tabStops: Array<{ type: (typeof TabStopType)[keyof typeof TabStopType]; position: number }> = [];
+  if (opts.prefix && opts.prefixTabPos) {
+    tabStops.push({ type: TabStopType.LEFT, position: opts.prefixTabPos });
+  }
+  tabStops.push({ type: TabStopType.LEFT, position: opts.colonTabPos });
+
+  const children: TextRun[] = [];
+  if (opts.prefix) {
+    children.push(run(opts.prefix, { size }));
+    children.push(tabRun(size));
+  }
+  children.push(run(opts.label, { size }));
+  if (opts.showColon !== false) {
+    children.push(tabRun(size));
+    children.push(
+      run(opts.value ? `: ${opts.value}` : ':', { size })
+    );
+  }
+
+  return new Paragraph({
+    tabStops,
+    indent: !opts.prefix && opts.indentLeft ? { left: opts.indentLeft } : undefined,
+    spacing: {
+      before: opts.before ?? 0,
+      after: opts.after ?? 0,
+      line: opts.line ?? 230,
+    },
+    children,
   });
 }
 
@@ -192,63 +250,6 @@ export function formatKeteranganLain(raw?: string | null): string {
   return clean;
 }
 
-function makeColonMetaTable(
-  rows: Array<{ prefix?: string; label: string; value?: string; showColon?: boolean }>,
-  colWidths: [number, number, number, number],
-  fontSize = SIZE_COMPACT
-): Table {
-  const totalWidth = colWidths[0] + colWidths[1] + colWidths[2] + colWidths[3];
-  return new Table({
-    width: { size: totalWidth, type: WidthType.DXA },
-    layout: TableLayoutType.FIXED,
-    borders: {
-      top: BORDER_NIL,
-      bottom: BORDER_NIL,
-      left: BORDER_NIL,
-      right: BORDER_NIL,
-      insideHorizontal: BORDER_NIL,
-      insideVertical: BORDER_NIL,
-    },
-    rows: rows.map(
-      (r) =>
-        new TableRow({
-          children: [
-            new TableCell({
-              width: { size: colWidths[0], type: WidthType.DXA },
-              borders: BORDER_NONE,
-              margins: CELL_MARGINS_ZERO,
-              children: [p(r.prefix || '', { size: fontSize, line: 215 })],
-            }),
-            new TableCell({
-              width: { size: colWidths[1], type: WidthType.DXA },
-              borders: BORDER_NONE,
-              margins: CELL_MARGINS_ZERO,
-              children: [p(r.label, { size: fontSize, line: 215 })],
-            }),
-            new TableCell({
-              width: { size: colWidths[2], type: WidthType.DXA },
-              borders: BORDER_NONE,
-              margins: CELL_MARGINS_ZERO,
-              children: [
-                p(r.showColon === false ? '' : ':', {
-                  size: fontSize,
-                  line: 215,
-                  align: AlignmentType.CENTER,
-                }),
-              ],
-            }),
-            new TableCell({
-              width: { size: colWidths[3], type: WidthType.DXA },
-              borders: BORDER_NONE,
-              margins: CELL_MARGINS_ZERO,
-              children: [p(r.value || '', { size: fontSize, line: 215 })],
-            }),
-          ],
-        })
-    ),
-  });
-}
-
 /**
  * Builds the official 2-page A4 SPD docx Document structure for a given primary Pegawai (and optional pengikut).
  */
@@ -278,19 +279,19 @@ export function buildSingleSpdDocument(
   );
 
   // Page dimensions: A4 (210mm x 297mm = 11906 x 16838 twips)
-  // Margins: top/bottom 720 (~1.27cm), left/right 850 (~1.5cm)
-  // Content width: 11906 - 1700 = 10206 DXA
-  const contentW = 10206;
+  // Margins: top/bottom 567 (~1.0cm), left/right 720 (~1.27cm)
+  // Content width: 11906 - 720 - 720 = 10466 DXA
+  const contentW = 10466;
   const colNumW = 460;
-  const colLabelW = 4146;
-  const colValLeftW = 2800;
-  const colValRightW = 2800;
-  const colValCombinedW = colValLeftW + colValRightW; // 5600
+  const colLabelW = 4206;
+  const colValLeftW = 2900;
+  const colValRightW = 2900;
+  const colValCombinedW = colValLeftW + colValRightW; // 5800
 
   // Adaptive sizing so Page 1 fits 1 full A4 page cleanly whether empty or with multiple followers
   const followerCount = pengikutList.length;
   const isDenseFollowers = followerCount >= 4;
-  const page1FontSize = isDenseFollowers ? SIZE_COMPACT : SIZE_REGULAR;
+  const page1FontSize = isDenseFollowers ? 18 : SIZE_REGULAR;
   const row8BodyMinHeight =
     followerCount === 0
       ? 2950
@@ -317,29 +318,30 @@ export function buildSingleSpdDocument(
     },
     rows: [
       new TableRow({
+        cantSplit: true,
         children: [
           new TableCell({
-            width: { size: 5400, type: WidthType.DXA },
+            width: { size: 5500, type: WidthType.DXA },
             borders: BORDER_NONE,
             margins: CELL_MARGINS_NONE,
             children: [
               p('KEMENTERIAN NEGARA / LEMBAGA :', {
-                size: SIZE_COMPACT,
+                size: 18,
                 line: 220,
               }),
               p('KANTOR KEMENTERIAN AGAMA KABUPATEN JEMBER', {
-                size: SIZE_COMPACT,
+                size: 18,
                 line: 220,
               }),
             ],
           }),
           new TableCell({
-            width: { size: 4806, type: WidthType.DXA },
+            width: { size: 4966, type: WidthType.DXA },
             borders: BORDER_NONE,
             margins: CELL_MARGINS_NONE,
             children: [
               new Table({
-                width: { size: 4806, type: WidthType.DXA },
+                width: { size: 4966, type: WidthType.DXA },
                 layout: TableLayoutType.FIXED,
                 borders: {
                   top: BORDER_NIL,
@@ -356,19 +358,19 @@ export function buildSingleSpdDocument(
                         width: { size: 1300, type: WidthType.DXA },
                         borders: BORDER_NONE,
                         margins: CELL_MARGINS_NONE,
-                        children: [p('Lembar Ke', { size: SIZE_COMPACT, line: 215 })],
+                        children: [p('Lembar Ke', { size: 18, line: 215 })],
                       }),
                       new TableCell({
                         width: { size: 220, type: WidthType.DXA },
                         borders: BORDER_NONE,
                         margins: CELL_MARGINS_NONE,
-                        children: [p(':', { size: SIZE_COMPACT, line: 215 })],
+                        children: [p(':', { size: 18, line: 215 })],
                       }),
                       new TableCell({
-                        width: { size: 3286, type: WidthType.DXA },
+                        width: { size: 3446, type: WidthType.DXA },
                         borders: BORDER_NONE,
                         margins: CELL_MARGINS_NONE,
-                        children: [p('', { size: SIZE_COMPACT, line: 215 })],
+                        children: [p('', { size: 18, line: 215 })],
                       }),
                     ],
                   }),
@@ -378,19 +380,19 @@ export function buildSingleSpdDocument(
                         width: { size: 1300, type: WidthType.DXA },
                         borders: BORDER_NONE,
                         margins: CELL_MARGINS_NONE,
-                        children: [p('Kode No', { size: SIZE_COMPACT, line: 215 })],
+                        children: [p('Kode No', { size: 18, line: 215 })],
                       }),
                       new TableCell({
                         width: { size: 220, type: WidthType.DXA },
                         borders: BORDER_NONE,
                         margins: CELL_MARGINS_NONE,
-                        children: [p(':', { size: SIZE_COMPACT, line: 215 })],
+                        children: [p(':', { size: 18, line: 215 })],
                       }),
                       new TableCell({
-                        width: { size: 3286, type: WidthType.DXA },
+                        width: { size: 3446, type: WidthType.DXA },
                         borders: BORDER_NONE,
                         margins: CELL_MARGINS_NONE,
-                        children: [p('', { size: SIZE_COMPACT, line: 215 })],
+                        children: [p('', { size: 18, line: 215 })],
                       }),
                     ],
                   }),
@@ -400,21 +402,21 @@ export function buildSingleSpdDocument(
                         width: { size: 1300, type: WidthType.DXA },
                         borders: BORDER_NONE,
                         margins: CELL_MARGINS_NONE,
-                        children: [p('Nomor', { size: SIZE_COMPACT, line: 215 })],
+                        children: [p('Nomor', { size: 18, line: 215 })],
                       }),
                       new TableCell({
                         width: { size: 220, type: WidthType.DXA },
                         borders: BORDER_NONE,
                         margins: CELL_MARGINS_NONE,
-                        children: [p(':', { size: SIZE_COMPACT, line: 215 })],
+                        children: [p(':', { size: 18, line: 215 })],
                       }),
                       new TableCell({
-                        width: { size: 3286, type: WidthType.DXA },
+                        width: { size: 3446, type: WidthType.DXA },
                         borders: BORDER_NONE,
                         margins: CELL_MARGINS_NONE,
                         children: [
                           p(formattedNomorSpd, {
-                            size: SIZE_COMPACT,
+                            size: 18,
                             line: 215,
                           }),
                         ],
@@ -462,6 +464,7 @@ export function buildSingleSpdDocument(
     rows: [
       // 1. Pejabat Pembuat Komitmen
       new TableRow({
+        cantSplit: true,
         height: { value: 440, rule: HeightRule.ATLEAST },
         children: [
           new TableCell({
@@ -491,6 +494,7 @@ export function buildSingleSpdDocument(
       }),
       // 2. Nama/NIP Pegawai yang melaksanakan perjalanan dinas
       new TableRow({
+        cantSplit: true,
         height: { value: 640, rule: HeightRule.ATLEAST },
         children: [
           new TableCell({
@@ -525,6 +529,7 @@ export function buildSingleSpdDocument(
       }),
       // 3a. Jabatan/Instansi
       new TableRow({
+        cantSplit: true,
         height: { value: 680, rule: HeightRule.ATLEAST },
         children: [
           new TableCell({
@@ -553,6 +558,7 @@ export function buildSingleSpdDocument(
       }),
       // 3b. Tingkat Biaya Perjalanan Dinas
       new TableRow({
+        cantSplit: true,
         height: { value: 420, rule: HeightRule.ATLEAST },
         children: [
           new TableCell({
@@ -583,6 +589,7 @@ export function buildSingleSpdDocument(
       }),
       // 4. Maksud Perjalanan Dinas
       new TableRow({
+        cantSplit: true,
         height: { value: 600, rule: HeightRule.ATLEAST },
         children: [
           new TableCell({
@@ -617,6 +624,7 @@ export function buildSingleSpdDocument(
       }),
       // 5. Alat angkutan yang dipergunakan
       new TableRow({
+        cantSplit: true,
         height: { value: 440, rule: HeightRule.ATLEAST },
         children: [
           new TableCell({
@@ -650,6 +658,7 @@ export function buildSingleSpdDocument(
       }),
       // 6a. Tempat berangkat
       new TableRow({
+        cantSplit: true,
         height: { value: 380, rule: HeightRule.ATLEAST },
         children: [
           new TableCell({
@@ -682,6 +691,7 @@ export function buildSingleSpdDocument(
       }),
       // 6b. Tempat tujuan
       new TableRow({
+        cantSplit: true,
         height: { value: 380, rule: HeightRule.ATLEAST },
         children: [
           new TableCell({
@@ -712,6 +722,7 @@ export function buildSingleSpdDocument(
       }),
       // 7a. Lamanya Perjalanan Dinas
       new TableRow({
+        cantSplit: true,
         height: { value: 360, rule: HeightRule.ATLEAST },
         children: [
           new TableCell({
@@ -746,6 +757,7 @@ export function buildSingleSpdDocument(
       }),
       // 7b. Tanggal berangkat
       new TableRow({
+        cantSplit: true,
         height: { value: 340, rule: HeightRule.ATLEAST },
         children: [
           new TableCell({
@@ -776,6 +788,7 @@ export function buildSingleSpdDocument(
       }),
       // 7c. Tanggal harus kembali/tiba di tempat baru*)
       new TableRow({
+        cantSplit: true,
         height: { value: 380, rule: HeightRule.ATLEAST },
         children: [
           new TableCell({
@@ -810,6 +823,7 @@ export function buildSingleSpdDocument(
       }),
       // 8. Pengikut Header (3 Kolom: Pengikut : Nama | Tanggal Lahir | Keterangan)
       new TableRow({
+        cantSplit: true,
         height: { value: 440, rule: HeightRule.ATLEAST },
         children: [
           new TableCell({
@@ -853,6 +867,7 @@ export function buildSingleSpdDocument(
       }),
       // 8. Pengikut Body (fixed ATLEAST height so Page 1 stays full A4 even when empty)
       new TableRow({
+        cantSplit: true,
         height: { value: row8BodyMinHeight, rule: HeightRule.ATLEAST },
         children: [
           new TableCell({
@@ -884,6 +899,7 @@ export function buildSingleSpdDocument(
       }),
       // 9. Pembebanan Anggaran (Header)
       new TableRow({
+        cantSplit: true,
         height: { value: 360, rule: HeightRule.ATLEAST },
         children: [
           new TableCell({
@@ -912,6 +928,7 @@ export function buildSingleSpdDocument(
       }),
       // 9a. Instansi
       new TableRow({
+        cantSplit: true,
         height: { value: 340, rule: HeightRule.ATLEAST },
         children: [
           new TableCell({
@@ -938,6 +955,7 @@ export function buildSingleSpdDocument(
       }),
       // 9b. Akun
       new TableRow({
+        cantSplit: true,
         height: { value: 380, rule: HeightRule.ATLEAST },
         children: [
           new TableCell({
@@ -964,6 +982,7 @@ export function buildSingleSpdDocument(
       }),
       // 10. Keterangan lain-lain
       new TableRow({
+        cantSplit: true,
         height: { value: 440, rule: HeightRule.ATLEAST },
         children: [
           new TableCell({
@@ -1006,17 +1025,18 @@ export function buildSingleSpdDocument(
     },
     rows: [
       new TableRow({
+        cantSplit: true,
         children: [
           new TableCell({
-            width: { size: 5500, type: WidthType.DXA },
+            width: { size: 5600, type: WidthType.DXA },
             borders: BORDER_NONE,
-            margins: { top: 220, bottom: 0, left: 480, right: 0 },
+            margins: { top: 200, bottom: 0, left: 480, right: 0 },
             children: [p('Coret yang tidak perlu', { size: SIZE_COMPACT })],
           }),
           new TableCell({
-            width: { size: 4706, type: WidthType.DXA },
+            width: { size: 4866, type: WidthType.DXA },
             borders: BORDER_NONE,
-            margins: { top: 220, bottom: 0, left: 0, right: 0 },
+            margins: { top: 200, bottom: 0, left: 0, right: 0 },
             children: [
               p(`Dikeluarkan di ${spd.tempatDikeluarkan || 'Jember'}`, {
                 size: SIZE_COMPACT,
@@ -1035,35 +1055,51 @@ export function buildSingleSpdDocument(
   });
 
   // ==========================================
-  // PAGE 2: TABEL VISUM BELAKANG (FULL 1 PAGE A4, BLOK I - VIII)
+  // PAGE 2: TABEL VISUM BELAKANG (PASTI PAS 1 HALAMAN A4, BLOK I - VIII)
+  // Tanpa nested tables agar tidak ada garis putus-putus dan tinggi kompak
   // ==========================================
-  const p2ColW = 5103;
-  const p2InnerCellW = p2ColW - 220; // 4883 DXA inside cell margins (110+110)
+  const p2ColW = 5233;
 
   const makeBlankDestinationRow = (romanNumeral: string) =>
     new TableRow({
-      height: { value: 2150, rule: HeightRule.ATLEAST },
+      cantSplit: true,
+      height: { value: 1700, rule: HeightRule.ATLEAST },
       children: [
         new TableCell({
           width: { size: p2ColW, type: WidthType.DXA },
           borders: BORDER_BOX,
           margins: CELL_MARGINS_PAGE2,
           children: [
-            makeColonMetaTable(
-              [
-                { prefix: `${romanNumeral}.`, label: 'Tiba di', value: '' },
-                { prefix: '', label: 'Pada Tanggal', value: '' },
-                { prefix: '', label: 'Kepala', showColon: false },
-              ],
-              [340, 1280, 180, p2InnerCellW - 1800],
-              SIZE_COMPACT
-            ),
+            tabLine({
+              prefix: `${romanNumeral}.`,
+              label: 'Tiba di',
+              prefixTabPos: 340,
+              colonTabPos: 1720,
+              size: SIZE_COMPACT,
+              line: 230,
+            }),
+            tabLine({
+              label: 'Pada Tanggal',
+              indentLeft: 340,
+              colonTabPos: 1720,
+              size: SIZE_COMPACT,
+              line: 230,
+            }),
+            p('Kepala', {
+              size: SIZE_COMPACT,
+              indentLeft: 340,
+              before: 0,
+              after: 280,
+              line: 230,
+            }),
             p(
               '(...............................................................................)',
               {
                 size: SIZE_COMPACT,
                 indentLeft: 340,
-                before: 800,
+                before: 0,
+                after: 0,
+                line: 230,
               }
             ),
           ],
@@ -1073,22 +1109,37 @@ export function buildSingleSpdDocument(
           borders: BORDER_BOX,
           margins: CELL_MARGINS_PAGE2,
           children: [
-            makeColonMetaTable(
-              [
-                { prefix: '', label: 'Berangkat dari', value: '' },
-                { prefix: '', label: 'Ke', value: '' },
-                { prefix: '', label: 'Pada Tanggal', value: '' },
-                { prefix: '', label: 'Kepala', showColon: false },
-              ],
-              [120, 1460, 180, p2InnerCellW - 1760],
-              SIZE_COMPACT
-            ),
+            tabLine({
+              label: 'Berangkat dari',
+              colonTabPos: 1580,
+              size: SIZE_COMPACT,
+              line: 230,
+            }),
+            tabLine({
+              label: 'Ke',
+              colonTabPos: 1580,
+              size: SIZE_COMPACT,
+              line: 230,
+            }),
+            tabLine({
+              label: 'Pada Tanggal',
+              colonTabPos: 1580,
+              size: SIZE_COMPACT,
+              line: 230,
+            }),
+            p('Kepala', {
+              size: SIZE_COMPACT,
+              before: 0,
+              after: 280,
+              line: 230,
+            }),
             p(
               '(..............................................................................)',
               {
                 size: SIZE_COMPACT,
-                indentLeft: 120,
-                before: 620,
+                before: 0,
+                after: 0,
+                line: 230,
               }
             ),
           ],
@@ -1108,58 +1159,71 @@ export function buildSingleSpdDocument(
       insideVertical: BORDER_LINE,
     },
     rows: [
-      // BLOK I (Height ~2350 DXA)
+      // BLOK I (Ruang TTD 2 baris kosong -> after: 320)
       new TableRow({
-        height: { value: 2350, rule: HeightRule.ATLEAST },
+        cantSplit: true,
+        height: { value: 2050, rule: HeightRule.ATLEAST },
         children: [
           new TableCell({
             width: { size: p2ColW, type: WidthType.DXA },
             borders: BORDER_BOX,
             margins: CELL_MARGINS_PAGE2,
-            children: [p('', { size: SIZE_COMPACT })],
+            children: [p('', { size: SIZE_COMPACT, line: 230 })],
           }),
           new TableCell({
             width: { size: p2ColW, type: WidthType.DXA },
             borders: BORDER_BOX,
             margins: CELL_MARGINS_PAGE2,
             children: [
-              makeColonMetaTable(
-                [
-                  {
-                    prefix: 'I.',
-                    label: 'Berangkat dari',
-                    value: tempatBerangkat,
-                  },
-                  {
-                    prefix: '',
-                    label: '(Tempat Kedudukan)',
-                    showColon: false,
-                  },
-                  { prefix: '', label: 'Ke', value: tujuanVisum },
-                  {
-                    prefix: '',
-                    label: 'Pada Tanggal',
-                    value: tglBerangkatIndo,
-                  },
-                ],
-                [260, 1680, 180, p2InnerCellW - 2120],
-                SIZE_COMPACT
-              ),
+              tabLine({
+                prefix: 'I.',
+                label: 'Berangkat dari',
+                value: tempatBerangkat,
+                prefixTabPos: 260,
+                colonTabPos: 1960,
+                size: SIZE_COMPACT,
+                line: 230,
+              }),
+              p('(Tempat Kedudukan)', {
+                size: SIZE_COMPACT,
+                indentLeft: 260,
+                line: 230,
+              }),
+              tabLine({
+                label: 'Ke',
+                value: tujuanVisum,
+                indentLeft: 260,
+                colonTabPos: 1960,
+                size: SIZE_COMPACT,
+                line: 230,
+              }),
+              tabLine({
+                label: 'Pada Tanggal',
+                value: tglBerangkatIndo,
+                indentLeft: 260,
+                colonTabPos: 1960,
+                size: SIZE_COMPACT,
+                line: 230,
+              }),
               p('Kepala Kantor Kementerian Agama', {
                 size: SIZE_COMPACT,
                 indentLeft: 260,
-                before: 80,
-                line: 215,
+                before: 40,
+                line: 230,
               }),
               p('Kabupaten Jember', {
                 size: SIZE_COMPACT,
                 indentLeft: 260,
-                line: 215,
+                before: 0,
+                after: 320,
+                line: 230,
               }),
               p(spd.namaKepalaKantor || 'Dr. SANTOSO, S.Ag, M.Pd.', {
                 size: SIZE_COMPACT,
                 indentLeft: 260,
-                before: 920,
+                before: 0,
+                after: 0,
+                line: 230,
               }),
             ],
           }),
@@ -1170,37 +1234,49 @@ export function buildSingleSpdDocument(
       makeBlankDestinationRow('III'),
       makeBlankDestinationRow('IV'),
       makeBlankDestinationRow('V'),
-      // BLOK VI (TTD PPK KIRI & KANAN - HANYA NAMA TANPA NIP & GELAR)
+      // BLOK VI (Tanpa nested table, tabulasi rapi, ruang TTD 2 baris kosong -> after: 300)
       new TableRow({
-        height: { value: 2220, rule: HeightRule.ATLEAST },
+        cantSplit: true,
+        height: { value: 1850, rule: HeightRule.ATLEAST },
         children: [
           new TableCell({
             width: { size: p2ColW, type: WidthType.DXA },
             borders: BORDER_BOX,
             margins: CELL_MARGINS_PAGE2,
             children: [
-              makeColonMetaTable(
-                [
-                  { prefix: 'VI.', label: 'Tiba di', value: '' },
-                  {
-                    prefix: '',
-                    label: '(Tempat Kedudukan)',
-                    showColon: false,
-                  },
-                  { prefix: '', label: 'Pada Tanggal', value: '' },
-                ],
-                [360, 1620, 180, p2InnerCellW - 2160],
-                SIZE_COMPACT
-              ),
+              tabLine({
+                prefix: 'VI.',
+                label: 'Tiba di',
+                prefixTabPos: 340,
+                colonTabPos: 1920,
+                size: SIZE_COMPACT,
+                line: 230,
+              }),
+              p('(Tempat Kedudukan)', {
+                size: SIZE_COMPACT,
+                indentLeft: 340,
+                line: 230,
+              }),
+              tabLine({
+                label: 'Pada Tanggal',
+                indentLeft: 340,
+                colonTabPos: 1920,
+                size: SIZE_COMPACT,
+                line: 230,
+              }),
               p('Pejabat Pembuat Komitmen', {
                 size: SIZE_COMPACT,
-                indentLeft: 360,
-                before: 80,
+                indentLeft: 340,
+                before: 40,
+                after: 300,
+                line: 230,
               }),
               p(ppkName, {
                 size: SIZE_COMPACT,
-                indentLeft: 360,
-                before: 860,
+                indentLeft: 340,
+                before: 0,
+                after: 0,
+                line: 230,
               }),
             ],
           }),
@@ -1211,51 +1287,75 @@ export function buildSingleSpdDocument(
             children: [
               p(
                 'Telah diperiksa dengan keterangan bahwa perjalanan tersebut atas perintahnya dan semata-mata untuk kepentingan jabatan dalam waktu yang sesingkat-singkatnya.',
-                { size: SIZE_COMPACT, align: AlignmentType.JUSTIFIED, line: 215 }
+                {
+                  size: SIZE_COMPACT,
+                  align: AlignmentType.JUSTIFIED,
+                  before: 0,
+                  after: 0,
+                  line: 230,
+                }
               ),
               p('Pejabat Pembuat Komitmen', {
                 size: SIZE_COMPACT,
-                before: 80,
+                before: 40,
+                after: 300,
+                line: 230,
               }),
               p(ppkName, {
                 size: SIZE_COMPACT,
-                before: 860,
+                before: 0,
+                after: 0,
+                line: 230,
               }),
             ],
           }),
         ],
       }),
-      // BLOK VII
+      // BLOK VII (1 baris kompak)
       new TableRow({
-        height: { value: 420, rule: HeightRule.ATLEAST },
+        cantSplit: true,
         children: [
           new TableCell({
             width: { size: contentW, type: WidthType.DXA },
             columnSpan: 2,
             borders: BORDER_BOX,
-            margins: { top: 45, bottom: 45, left: 110, right: 110 },
-            children: [p('VII. Catatan Lain-lain', { size: SIZE_COMPACT })],
+            margins: CELL_MARGINS_PAGE2_COMPACT,
+            children: [
+              p('VII. Catatan Lain-lain', {
+                size: SIZE_COMPACT,
+                before: 0,
+                after: 0,
+                line: 230,
+              }),
+            ],
           }),
         ],
       }),
-      // BLOK VIII
+      // BLOK VIII (Menempel di baris terakhir Halaman 2 dengan cantSplit: true)
       new TableRow({
-        height: { value: 1100, rule: HeightRule.ATLEAST },
+        cantSplit: true,
         children: [
           new TableCell({
             width: { size: contentW, type: WidthType.DXA },
             columnSpan: 2,
             borders: BORDER_BOX,
-            margins: { top: 55, bottom: 65, left: 110, right: 110 },
+            margins: CELL_MARGINS_PAGE2_COMPACT,
             children: [
-              p('VIII. PERHATIAN', { bold: true, size: SIZE_COMPACT }),
+              p('VIII. PERHATIAN', {
+                bold: true,
+                size: SIZE_COMPACT,
+                before: 0,
+                after: 0,
+                line: 230,
+              }),
               p(
                 'PPK yang menerbitkan SPD, pegawai yang melakukan perjalanan dinas, para pejabat yang mengesahkan tanggal berangkat/tiba, serta bendahara pengeluaran bertanggungjawab berdasarkan peraturan-peraturan Keuangan Negara apabila Negara menderita rugi akibat kesalahan, kelalaian, dan kealpaannya.',
                 {
                   size: SIZE_SMALL,
                   align: AlignmentType.JUSTIFIED,
                   indentLeft: 320,
-                  before: 35,
+                  before: 20,
+                  after: 0,
                   line: 215,
                 }
               ),
@@ -1276,10 +1376,10 @@ export function buildSingleSpdDocument(
               height: 16838, // A4 297mm
             },
             margin: {
-              top: 720, // ~1.27cm
-              bottom: 720, // ~1.27cm
-              left: 850, // ~1.5cm
-              right: 850, // ~1.5cm
+              top: 567, // ~1.0cm
+              bottom: 567, // ~1.0cm
+              left: 720, // ~1.27cm
+              right: 720, // ~1.27cm
             },
           },
         },
@@ -1290,7 +1390,7 @@ export function buildSingleSpdDocument(
           headerTable,
           new Paragraph({
             alignment: AlignmentType.CENTER,
-            spacing: { before: 140, after: 120 },
+            spacing: { before: 120, after: 100 },
             children: [
               run('SURAT PERJALANAN DINAS (SPD)', {
                 bold: true,
@@ -1302,7 +1402,7 @@ export function buildSingleSpdDocument(
           signatureTablePage1,
 
           // ========================
-          // HALAMAN 2 (PENGESAHAN BELAKANG)
+          // HALAMAN 2 (PENGESAHAN BELAKANG - BLOK I s.d. VIII)
           // ========================
           new Paragraph({
             spacing: { before: 0, after: 0 },
