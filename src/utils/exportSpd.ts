@@ -93,15 +93,15 @@ const CELL_MARGINS_PAGE1_GROUP_BOTTOM = {
 };
 
 const CELL_MARGINS_PAGE2 = {
-  top: 40,
-  bottom: 40,
+  top: 35,
+  bottom: 35,
   left: 80,
   right: 80,
 };
 
 const CELL_MARGINS_PAGE2_COMPACT = {
-  top: 45,
-  bottom: 45,
+  top: 35,
+  bottom: 35,
   left: 80,
   right: 80,
 };
@@ -1063,7 +1063,7 @@ export function buildSingleSpdDocument(
   const makeBlankDestinationRow = (romanNumeral: string) =>
     new TableRow({
       cantSplit: true,
-      height: { value: 1700, rule: HeightRule.ATLEAST },
+      height: { value: 1840, rule: HeightRule.ATLEAST },
       children: [
         new TableCell({
           width: { size: p2ColW, type: WidthType.DXA },
@@ -1089,7 +1089,7 @@ export function buildSingleSpdDocument(
               size: SIZE_COMPACT,
               indentLeft: 340,
               before: 0,
-              after: 280,
+              after: 830,
               line: 230,
             }),
             p(
@@ -1130,7 +1130,7 @@ export function buildSingleSpdDocument(
             p('Kepala', {
               size: SIZE_COMPACT,
               before: 0,
-              after: 280,
+              after: 600,
               line: 230,
             }),
             p(
@@ -1159,10 +1159,10 @@ export function buildSingleSpdDocument(
       insideVertical: BORDER_LINE,
     },
     rows: [
-      // BLOK I (Ruang TTD 2 baris kosong -> after: 320)
+      // BLOK I (Ruang TTD lega ~3 baris kosong -> after: 680)
       new TableRow({
         cantSplit: true,
-        height: { value: 2050, rule: HeightRule.ATLEAST },
+        height: { value: 2380, rule: HeightRule.ATLEAST },
         children: [
           new TableCell({
             width: { size: p2ColW, type: WidthType.DXA },
@@ -1215,7 +1215,7 @@ export function buildSingleSpdDocument(
                 size: SIZE_COMPACT,
                 indentLeft: 260,
                 before: 0,
-                after: 320,
+                after: 680,
                 line: 230,
               }),
               p(spd.namaKepalaKantor || 'Dr. SANTOSO, S.Ag, M.Pd.', {
@@ -1234,10 +1234,10 @@ export function buildSingleSpdDocument(
       makeBlankDestinationRow('III'),
       makeBlankDestinationRow('IV'),
       makeBlankDestinationRow('V'),
-      // BLOK VI (Tanpa nested table, tabulasi rapi, ruang TTD 2 baris kosong -> after: 300)
+      // BLOK VI (Tanpa nested table, tabulasi rapi, ruang TTD lega ~3 baris kosong -> after: 680)
       new TableRow({
         cantSplit: true,
-        height: { value: 1850, rule: HeightRule.ATLEAST },
+        height: { value: 2150, rule: HeightRule.ATLEAST },
         children: [
           new TableCell({
             width: { size: p2ColW, type: WidthType.DXA },
@@ -1268,7 +1268,7 @@ export function buildSingleSpdDocument(
                 size: SIZE_COMPACT,
                 indentLeft: 340,
                 before: 40,
-                after: 300,
+                after: 680,
                 line: 230,
               }),
               p(ppkName, {
@@ -1298,7 +1298,7 @@ export function buildSingleSpdDocument(
               p('Pejabat Pembuat Komitmen', {
                 size: SIZE_COMPACT,
                 before: 40,
-                after: 300,
+                after: 680,
                 line: 230,
               }),
               p(ppkName, {

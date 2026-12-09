@@ -447,7 +447,7 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
                       <div>Kabupaten Jember</div>
                     </div>
                   </div>
-                  <div className="pl-[18px] pt-[28pt]">
+                  <div className="pl-[18px] pt-[36pt]">
                     {formData.namaKepalaKantor || 'Dr. SANTOSO, S.Ag, M.Pd.'}
                   </div>
                 </div>
@@ -474,7 +474,7 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
                       </div>
                       <div className="pl-[24px]">Kepala</div>
                     </div>
-                    <div className="pl-[24px] pt-[26pt]">
+                    <div className="pl-[24px] pt-[34pt]">
                       (...............................................................................)
                     </div>
                   </div>
@@ -499,7 +499,7 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
                       </div>
                       <div>Kepala</div>
                     </div>
-                    <div className="pt-[24pt]">
+                    <div className="pt-[30pt]">
                       (..............................................................................)
                     </div>
                   </div>
@@ -531,7 +531,7 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
                       Pejabat Pembuat Komitmen
                     </div>
                   </div>
-                  <div className="pl-[24px] pt-[28pt]">{ppkName}</div>
+                  <div className="pl-[24px] pt-[36pt]">{ppkName}</div>
                 </div>
               </td>
               <td className="border border-black px-2 py-1.5 align-top">
@@ -544,7 +544,7 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
                     </div>
                     <div className="mt-1">Pejabat Pembuat Komitmen</div>
                   </div>
-                  <div className="pt-[28pt]">{ppkName}</div>
+                  <div className="pt-[36pt]">{ppkName}</div>
                 </div>
               </td>
             </tr>
