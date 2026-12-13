@@ -40,6 +40,7 @@ import {
   ExportFormat,
 } from './components/DownloadSplitButton';
 import { GoogleSignInButton } from './components/GoogleSignInButton';
+import { LogoStKemenagSvg, SafeLogoImage } from './components/OfficialLogos';
 import { PegawaiDirectoryModal } from './components/PegawaiDirectoryModal';
 import { DukImportMode, PegawaiManager } from './components/PegawaiManager';
 import {
@@ -47,6 +48,7 @@ import {
   PersonelCategoryTrigger,
 } from './components/PersonelCategorySwitcher';
 import { SpdGeneratorModal } from './components/SpdGeneratorModal';
+import { SplashScreen } from './components/SplashScreen';
 import { SuratPreview } from './components/SuratPreview';
 import {
   applyThemeModeToDom,
@@ -230,6 +232,10 @@ function clearActiveDraftStorage(): void {
 }
 
 export default function App() {
+  const [showSplash, setShowSplash] = useState<boolean>(true);
+  const handleFinishSplash = useCallback(() => {
+    setShowSplash(false);
+  }, []);
   const [activeTab, setActiveTab] = useState<AppTab>('editor');
   const [mobilePane, setMobilePane] = useState<'form' | 'preview'>('form');
   const [zoom, setZoom] = useState<number>(0.85);
@@ -2231,6 +2237,9 @@ export default function App() {
           : 'min-h-screen flex flex-col st-app overflow-x-hidden'
       }
     >
+      {showSplash && (
+        <SplashScreen durationMs={5000} onFinish={handleFinishSplash} />
+      )}
       <div
         className={
           isForcedMobile
@@ -2263,13 +2272,21 @@ export default function App() {
                       setActiveTab('editor');
                       setMobileMenuOpen(false);
                     }}
-                    className="font-display text-sm font-bold tracking-tight st-text-primary truncate min-w-0"
+                    className="inline-flex items-center gap-1.5 min-w-0"
                   >
-                    SiTugas Kemenag
+                    <SafeLogoImage
+                      src="/assets/aistudio/Gemini_Generated_Image_qqg62dqqg62dqqg6_d775907c.jpeg"
+                      alt="Logo STKEMENAG"
+                      className="w-8 h-8 object-contain bg-white p-0.5 rounded-lg shadow-sm border st-border shrink-0"
+                      fallback={<LogoStKemenagSvg className="w-8 h-8 bg-white p-1 rounded-lg shadow-sm border st-border shrink-0" />}
+                    />
+                    <span className="font-display text-[13px] font-extrabold tracking-tight st-text-primary whitespace-nowrap">
+                      STKEMENAG
+                    </span>
                   </a>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-end gap-1.5 min-w-0">
+                <div className="flex flex-wrap items-center justify-end gap-1 min-w-0">
                   <ThemeSwitcher themeMode={themeMode} onChange={setThemeMode} />
 
                   <button
@@ -2280,7 +2297,7 @@ export default function App() {
                     className="min-h-[38px] inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold rounded-lg border st-surface-muted st-text-primary hover:opacity-90 whitespace-nowrap shrink-0"
                   >
                     <Monitor className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400 shrink-0" />
-                    <span className={isForcedMobile ? 'inline' : 'hidden min-[410px]:inline'}>
+                    <span className={isForcedMobile ? 'inline' : 'hidden min-[420px]:inline'}>
                       Desktop View
                     </span>
                   </button>
@@ -2308,7 +2325,7 @@ export default function App() {
                       ) : (
                         <UserIcon className="w-3.5 h-3.5 shrink-0" />
                       )}
-                      <span className="hidden min-[380px]:inline">
+                      <span className="hidden min-[420px]:inline">
                         {isAdminMode ? 'Admin' : 'Operator'}
                       </span>
                     </button>
@@ -2513,9 +2530,22 @@ export default function App() {
                 e.preventDefault();
                 setActiveTab('editor');
               }}
-              className="order-1 font-display text-sm sm:text-base font-bold tracking-tight st-text-primary whitespace-nowrap shrink-0"
+              className="order-1 inline-flex items-center gap-2.5 whitespace-nowrap shrink-0"
             >
-              SiTugas Kemenag Jember
+              <SafeLogoImage
+                src="/assets/aistudio/Gemini_Generated_Image_qqg62dqqg62dqqg6_d775907c.jpeg"
+                alt="Logo STKEMENAG"
+                className="w-11 h-11 object-contain bg-white p-0.5 rounded-xl shadow-sm border st-border shrink-0"
+                fallback={<LogoStKemenagSvg className="w-11 h-11 bg-white p-1.5 rounded-xl shadow-sm border st-border shrink-0" />}
+              />
+              <span className="flex flex-col leading-tight">
+                <span className="font-display text-sm sm:text-base font-extrabold tracking-tight st-text-primary">
+                  STKEMENAG
+                </span>
+                <span className="hidden sm:block text-[10px] font-medium st-text-muted">
+                  Kemenag Kab. Jember
+                </span>
+              </span>
             </a>
 
             <nav
