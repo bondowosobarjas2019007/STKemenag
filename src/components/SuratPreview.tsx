@@ -21,15 +21,47 @@ interface SuratPreviewProps {
   paperId?: string;
 }
 
+function normalizeSingleLineSpaces(text: string): string {
+  return text.replace(/[ \t]{2,}/g, ' ').trim();
+}
+
 function buildKegiatanPhrase(namaKegiatan: string): string {
-  const clean = namaKegiatan.trim();
+  const clean = normalizeSingleLineSpaces(namaKegiatan);
   if (!clean) return 'kegiatan ...';
   return clean;
 }
 
+function parseDasarListItems(
+  rawDasar: string
+): Array<{ marker: string; text: string }> | null {
+  const lines = rawDasar
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (lines.length === 0) return null;
+
+  const listPattern = /^(\d+\.|[a-zA-Z]\.)\s+(.*)$/;
+  const hasListMarkers = lines.some((line) => listPattern.test(line));
+  if (!hasListMarkers) return null;
+
+  return lines.map((line) => {
+    const match = line.match(listPattern);
+    if (match) {
+      return {
+        marker: match[1],
+        text: normalizeSingleLineSpaces(match[2]),
+      };
+    }
+    return {
+      marker: '',
+      text: normalizeSingleLineSpaces(line),
+    };
+  });
+}
+
 function AntiGratifikasiFooter() {
   return (
-    <div className="pt-4 mt-auto text-center font-bold uppercase text-[9.5pt] leading-[1.3] tracking-[0.01em] text-black">
+    <div className="pt-6 mt-auto text-center font-bold uppercase text-[9.5pt] leading-[1.3] tracking-[0.01em] text-black">
       <div>SELURUH ASN DAN PETUGAS DI KANTOR KEMENTERIAN AGAMA KABUPATEN JEMBER</div>
       <div>TIDAK MENERIMA GRATIFIKASI DALAM BENTUK APAPUN</div>
     </div>
@@ -48,10 +80,10 @@ function SignatureBlock({
   namaPenandatangan: string;
 }) {
   return (
-    <div className="ml-[58%] mt-6 text-left text-[10.5pt] leading-[1.35] text-black">
+    <div className="ml-[56%] mt-6 mb-6 text-left text-[10.5pt] leading-[1.35] text-black">
       <div>Jember, {tanggalDisplay}</div>
       <div>{jabatanPenandatangan || 'Kepala Kantor'}</div>
-      <div className="min-h-[84px] py-2 flex items-center">
+      <div className="my-8 min-h-[26px] flex items-center">
         {modeSrikandi ? (
           <span className="text-black">${'{ttd_pengirim}'}</span>
         ) : null}
@@ -151,10 +183,14 @@ export const SuratPreview: React.FC<SuratPreviewProps> = ({
     : formatTanggalIndo(data.tanggalNaskah);
 
   const kegiatanPhrase = buildKegiatanPhrase(data.namaKegiatan);
-  const menimbangAText =
+  const rawMenimbangA =
     data.gunakanMenimbangCustom && data.menimbangCustom.trim()
       ? data.menimbangCustom.trim()
       : `Bahwa dalam rangka menghadiri ${kegiatanPhrase}, maka Aparatur Sipil Negara dibawah ini dipandang mampu melaksanakan tugas pada kegiatan tersebut.`;
+  const menimbangAText = normalizeSingleLineSpaces(
+    rawMenimbangA.replace(/^[a-zA-Z]\.\s*/, '')
+  );
+  const dasarParsedItems = parseDasarListItems(data.dasarAsal || '');
 
   const rentangTanggal = formatRentangTanggal(
     data.tanggalMulai,
@@ -216,7 +252,7 @@ export const SuratPreview: React.FC<SuratPreviewProps> = ({
           style={scaleWrapperStyle}
         >
           {/* HALAMAN 1: SURAT TUGAS UTAMA */}
-          <div className="surat-a4 shadow-[0_6px_28px_rgba(15,23,42,0.12)] border border-slate-300/80 mb-6 print:mb-0">
+          <div className="surat-a4 flex flex-col justify-between shadow-[0_6px_28px_rgba(15,23,42,0.12)] border border-slate-300/80 mb-6 print:mb-0">
         <div>
           {/* KOP SURAT RESMI KEMENAG JEMBER */}
           <div className="flex items-center gap-3 pb-2 border-b-2 border-black">
@@ -256,24 +292,26 @@ export const SuratPreview: React.FC<SuratPreviewProps> = ({
           <table className="w-full text-[10.5pt] leading-[1.35] text-black">
             <tbody>
               <tr>
-                <td className="w-[92px] align-top pb-1.5">Menimbang</td>
-                <td className="w-[16px] align-top text-center pb-1.5">:</td>
-                <td className="align-top pb-1.5">
-                  <div className="flex gap-2">
-                    <span className="shrink-0">a.</span>
-                    <span className="text-justify">{menimbangAText}</span>
-                  </div>
-                </td>
-              </tr>
-              <tr>
-                <td className="align-top pb-2.5" />
-                <td className="align-top pb-2.5" />
+                <td className="w-[92px] align-top pb-2.5">Menimbang</td>
+                <td className="w-[16px] align-top text-center pb-2.5">:</td>
                 <td className="align-top pb-2.5">
-                  <div className="flex gap-2">
-                    <span className="shrink-0">b.</span>
-                    <span className="text-justify">
-                      Bahwa berdasarkan pertimbangan sebagaimana pada huruf a dipandang perlu untuk memberi tugas Aparatur Sipil Negara dimaksud.
-                    </span>
+                  <div className="space-y-1.5 text-justify">
+                    <div
+                      className="grid items-start"
+                      style={{ gridTemplateColumns: '1.5rem 1fr' }}
+                    >
+                      <span>a.</span>
+                      <span>{menimbangAText}</span>
+                    </div>
+                    <div
+                      className="grid items-start"
+                      style={{ gridTemplateColumns: '1.5rem 1fr' }}
+                    >
+                      <span>b.</span>
+                      <span>
+                        Bahwa berdasarkan pertimbangan sebagaimana pada huruf a dipandang perlu untuk memberi tugas Aparatur Sipil Negara dimaksud.
+                      </span>
+                    </div>
                   </div>
                 </td>
               </tr>
@@ -281,7 +319,26 @@ export const SuratPreview: React.FC<SuratPreviewProps> = ({
               <tr>
                 <td className="align-top pb-0.5">Dasar</td>
                 <td className="align-top text-center pb-0.5">:</td>
-                <td className="align-top pb-0.5">{data.dasarAsal || '-'}</td>
+                <td className="align-top pb-0.5">
+                  {dasarParsedItems ? (
+                    <div className="space-y-1 text-justify">
+                      {dasarParsedItems.map((item, idx) => (
+                        <div
+                          key={idx}
+                          className="grid items-start"
+                          style={{ gridTemplateColumns: '1.5rem 1fr' }}
+                        >
+                          <span>{item.marker}</span>
+                          <span>{item.text}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <span>
+                      {normalizeSingleLineSpaces(data.dasarAsal || '') || '-'}
+                    </span>
+                  )}
+                </td>
               </tr>
               <tr>
                 <td className="align-top pb-3">Nomor</td>
@@ -368,26 +425,39 @@ export const SuratPreview: React.FC<SuratPreviewProps> = ({
                 <td className="w-[92px] align-top">Untuk</td>
                 <td className="w-[16px] align-top text-center">:</td>
                 <td className="align-top">
-                  <div className="space-y-0.5 text-justify">
-                    <div className="flex gap-2">
-                      <span className="shrink-0">1.</span>
+                  <div className="space-y-1 text-justify">
+                    <div
+                      className="grid items-start"
+                      style={{ gridTemplateColumns: '1.5rem 1fr' }}
+                    >
+                      <span>1.</span>
                       <span>
                         Menghadiri {kegiatanPhrase}, yang dilaksanakan pada{' '}
-                        {rentangTanggal} di {data.lokasiTujuan || '-'}.
+                        {rentangTanggal} di{' '}
+                        {normalizeSingleLineSpaces(data.lokasiTujuan || '') || '-'}.
                       </span>
                     </div>
-                    <div className="flex gap-2">
-                      <span className="shrink-0">2.</span>
+                    <div
+                      className="grid items-start"
+                      style={{ gridTemplateColumns: '1.5rem 1fr' }}
+                    >
+                      <span>2.</span>
                       <span>Setelah melaksanakan tugas, melaporkan pada Pimpinan;</span>
                     </div>
-                    <div className="flex gap-2">
-                      <span className="shrink-0">3.</span>
+                    <div
+                      className="grid items-start"
+                      style={{ gridTemplateColumns: '1.5rem 1fr' }}
+                    >
+                      <span>3.</span>
                       <span>Surat tugas ini untuk dilaksanakan sebagaimana mestinya.</span>
                     </div>
-                    <div className="flex gap-2">
-                      <span className="shrink-0">4.</span>
+                    <div
+                      className="grid items-start"
+                      style={{ gridTemplateColumns: '1.5rem 1fr' }}
+                    >
+                      <span>4.</span>
                       <span>
-                        Dalam pelaksanaan layanan ini ASN Kemenag Jember tidak menerima gratifikasi dalam bentuk apapun dan jika penerima layanan tetap memberikan imbalan maka ASN wajib membuat laporan kepada Unit Pengendalian Gratifikasi Kantor Kemenag Kabupaten Jember.
+                        Dalam pelaksanaan layanan ini ASN/Non ASN Kemenag Jember tidak menerima gratifikasi dalam bentuk apapun dan jika penerima layanan tetap memberikan imbalan maka Petugas yang hadir wajib membuat laporan kepada Unit Pengendalian Gratifikasi Kantor Kemenag Kabupaten Jember.
                       </span>
                     </div>
                   </div>
@@ -411,7 +481,7 @@ export const SuratPreview: React.FC<SuratPreviewProps> = ({
 
       {/* HALAMAN 2: LAMPIRAN (KHUSUS KRITERIA > 3 ORANG TERLAMPIR) */}
       {isTerlampir && (
-        <div className="surat-a4 shadow-[0_6px_28px_rgba(15,23,42,0.12)] border border-slate-300/80">
+        <div className="surat-a4 flex flex-col justify-between shadow-[0_6px_28px_rgba(15,23,42,0.12)] border border-slate-300/80">
           <div>
             <div className="text-center text-[10.5pt] leading-[1.35] text-black mb-3">
               <div>

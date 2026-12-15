@@ -106,11 +106,14 @@ export async function exportA4ElementsToPdf(
 
     for (const sourcePage of sourcePages) {
       const pageClone = sourcePage.cloneNode(true) as HTMLElement;
-      const isFlexPage = pageClone.classList.contains('flex');
+      const isFlexPage =
+        pageClone.classList.contains('flex') ||
+        pageClone.classList.contains('surat-a4');
       pageClone.classList.remove('hidden', 'shadow-lg', 'border-slate-300');
       pageClone.style.display = isFlexPage ? 'flex' : 'block';
       if (isFlexPage) {
         pageClone.style.flexDirection = 'column';
+        pageClone.style.justifyContent = 'space-between';
       }
       pageClone.style.boxSizing = 'border-box';
       pageClone.style.width = `${A4_WIDTH_MM}mm`;
