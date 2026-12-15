@@ -2,7 +2,6 @@ import {
   AlignmentType,
   BorderStyle,
   Document,
-  Footer,
   ImageRun,
   Packer,
   PageBreak,
@@ -239,7 +238,7 @@ function buildSignatureParagraphs(
     new Paragraph({
       alignment: AlignmentType.LEFT,
       indent: { left: indentLeft },
-      spacing: { after: 360 },
+      spacing: { after: 0 },
       children: [
         run(modeSrikandi ? '${nama_pengirim}' : namaPenandatangan || 'Kepala Kantor'),
       ],
@@ -251,7 +250,7 @@ function buildAntiGratifikasiParagraphs(): Paragraph[] {
   return [
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { before: 0, after: 0 },
+      spacing: { before: 720, after: 0 },
       children: [
         run('SELURUH ASN DAN PETUGAS DI KANTOR KEMENTERIAN AGAMA KABUPATEN JEMBER', {
           bold: true,
@@ -693,6 +692,7 @@ export async function exportSuratTugasDocx(rawData: SuratTugasData): Promise<voi
       data.modeSrikandi,
       data.namaPenandatangan
     ),
+    ...buildAntiGratifikasiParagraphs(),
   ];
 
   // Page 2 Lampiran if terlampir
@@ -862,7 +862,8 @@ export async function exportSuratTugasDocx(rawData: SuratTugasData): Promise<voi
         data.jabatanPenandatangan,
         data.modeSrikandi,
         data.namaPenandatangan
-      )
+      ),
+      ...buildAntiGratifikasiParagraphs()
     );
   }
 
@@ -873,17 +874,11 @@ export async function exportSuratTugasDocx(rawData: SuratTugasData): Promise<voi
           page: {
             margin: {
               top: 720,
-              bottom: 1020,
+              bottom: 1417,
               left: 960,
               right: 960,
-              footer: 480,
             },
           },
-        },
-        footers: {
-          default: new Footer({
-            children: buildAntiGratifikasiParagraphs(),
-          }),
         },
         children: page1Children,
       },

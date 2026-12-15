@@ -61,7 +61,7 @@ function parseDasarListItems(
 
 function AntiGratifikasiFooter() {
   return (
-    <div className="pt-6 mt-auto text-center font-bold uppercase text-[9.5pt] leading-[1.3] tracking-[0.01em] text-black">
+    <div className="pt-6 pb-10 mt-auto text-center font-bold uppercase text-[9.5pt] leading-[1.3] tracking-[0.01em] text-black">
       <div>SELURUH ASN DAN PETUGAS DI KANTOR KEMENTERIAN AGAMA KABUPATEN JEMBER</div>
       <div>TIDAK MENERIMA GRATIFIKASI DALAM BENTUK APAPUN</div>
     </div>
@@ -80,7 +80,7 @@ function SignatureBlock({
   namaPenandatangan: string;
 }) {
   return (
-    <div className="ml-[56%] mt-6 mb-6 text-left text-[10.5pt] leading-[1.35] text-black">
+    <div className="ml-[56%] mt-6 mb-0 text-left text-[10.5pt] leading-[1.35] text-black">
       <div>Jember, {tanggalDisplay}</div>
       <div>{jabatanPenandatangan || 'Kepala Kantor'}</div>
       <div className="my-8 min-h-[26px] flex items-center">
