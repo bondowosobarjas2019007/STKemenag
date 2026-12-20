@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { User } from 'firebase/auth';
 import {
   Briefcase,
+  CalendarDays,
   Check,
   ChevronDown,
   ChevronUp,
@@ -46,6 +47,7 @@ import {
   ExportFormat,
 } from './components/DownloadSplitButton';
 import { GoogleSignInButton } from './components/GoogleSignInButton';
+import { KalenderStSpd } from './components/KalenderStSpd';
 import { LiveWibClock } from './components/LiveWibClock';
 import { LogoStKemenagSvg, SafeLogoImage } from './components/OfficialLogos';
 import { PegawaiDirectoryModal } from './components/PegawaiDirectoryModal';
@@ -135,6 +137,7 @@ import {
   SpdFormData,
   SuratTugasData,
 } from './types/surat';
+import { formatTanggalIndo } from './utils/dateFormat';
 import { exportSuratTugasDocx } from './utils/exportDocx';
 import { exportSuratTugasPdf } from './utils/exportPdf';
 import { exportSpdDocx, exportSpdPdf } from './utils/exportSpd';
@@ -164,7 +167,7 @@ import {
   savePersonelCategoryOverride,
 } from './utils/personelHistory';
 
-type AppTab = 'editor' | 'pegawai' | 'sheets' | 'arsip';
+type AppTab = 'editor' | 'pegawai' | 'sheets' | 'kalender' | 'arsip';
 
 const STORAGE_KEYS = {
   DRAFT: 'situgas_kemenag_jember_draft_v2',
@@ -2580,6 +2583,12 @@ export default function App() {
       Icon: FileSpreadsheet,
     },
     {
+      id: 'kalender',
+      label: 'Kalender ST&SPD',
+      shortLabel: 'Kalender',
+      Icon: CalendarDays,
+    },
+    {
       id: 'arsip',
       label: 'Daftar Draft',
       shortLabel: 'Draft',
@@ -2600,6 +2609,10 @@ export default function App() {
     sheets: {
       title: 'Tracking Google Sheets',
       subtitle: `Integrasi & riwayat penerbitan Surat Tugas · Sheet ${selectedYear}`,
+    },
+    kalender: {
+      title: 'Kalender ST&SPD',
+      subtitle: 'Hari libur nasional, cuti bersama ASN, riwayat ST/SPD & simulator hari kerja',
     },
     arsip: {
       title: 'Daftar Draft & Arsip Lokal',
@@ -2771,8 +2784,8 @@ export default function App() {
             onMouseLeave={() => setSidebarHovered(false)}
             className={`no-print lg-glass-sidebar lg-sidebar-expand sticky top-3 xl:top-3.5 h-[calc(100vh-1.5rem)] xl:h-[calc(100vh-1.75rem)] rounded-3xl flex flex-col justify-between z-40 shrink-0 ${
               sidebarExpanded
-                ? 'w-[240px] px-3 items-stretch'
-                : 'w-[72px] px-0 items-center'
+                ? 'w-[250px] px-3 items-stretch'
+                : 'w-[76px] px-0 items-center'
             }`}
           >
             {/* Top Brand Area */}
@@ -3355,6 +3368,38 @@ export default function App() {
           )}
 
       {/* MAIN CONTENT */}
+      {activeTab === 'kalender' && (
+        <main className={`flex-1 no-print st-tab-enter min-w-0 ${!isMobileLayout ? 'lg-glass-card rounded-3xl overflow-hidden' : 'mx-2 mt-2 mb-4 lg-glass-card rounded-3xl overflow-hidden'}`}>
+          <KalenderStSpd
+            arsipList={arsipList}
+            sheetRows={sheetRows}
+            spdHistory={spdHistory}
+            initialYear={Number(selectedYear) || new Date().getFullYear()}
+            isMobileLayout={isMobileLayout}
+            onOpenInEditor={(draft) => {
+              const loadedDraft: SuratTugasData = {
+                ...draft,
+                pegawaiList: draft.pegawaiList.map((p) => ({ ...p })),
+              };
+              setSurat(loadedDraft);
+              setActiveTab('editor');
+              showToast('Data surat dibuka di Editor Surat Tugas');
+            }}
+            onCreateSuratOnDate={(isoDate) => {
+              setSurat((prev) => ({
+                ...prev,
+                tanggalMulai: isoDate,
+                tanggalSelesai: isoDate,
+              }));
+              setActiveTab('editor');
+              showToast(
+                `Tanggal pelaksanaan diatur ke ${formatTanggalIndo(isoDate)} — silakan lengkapi di Editor`
+              );
+            }}
+          />
+        </main>
+      )}
+
       {activeTab === 'pegawai' && (
         <main className={`flex-1 no-print st-tab-enter ${!isMobileLayout ? 'lg-glass-card rounded-3xl overflow-hidden' : 'mx-2 mt-2 mb-4 lg-glass-card rounded-3xl overflow-hidden'}`}>
           <PegawaiManager
@@ -3517,13 +3562,17 @@ export default function App() {
         </main>
       )}
 
-      {/* EDITOR VIEW (stays mounted during print if active, or print preview renders cleanly) */}
+      {/* EDITOR VIEW (stays mounted during print if active, exclusively hidden on other tabs) */}
       <main
-        className={`flex-1 flex flex-col ${
-          !isMobileLayout
-            ? 'lg:grid lg:grid-cols-[460px_1fr] xl:grid-cols-[495px_1fr] gap-3.5 print:block print:gap-0'
-            : 'mt-2'
-        } ${activeTab !== 'editor' ? 'hidden print:block' : 'st-tab-enter'}`}
+        className={
+          activeTab !== 'editor'
+            ? 'hidden print:block'
+            : `flex-1 flex flex-col st-tab-enter ${
+                !isMobileLayout
+                  ? 'lg:grid lg:grid-cols-[460px_1fr] xl:grid-cols-[495px_1fr] gap-3.5 print:block print:gap-0'
+                  : 'mt-2'
+              }`
+        }
       >
         {/* LEFT PANE: FORM STUDIO (Floating Glass Card) */}
         <section

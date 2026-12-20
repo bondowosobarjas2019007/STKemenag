@@ -832,8 +832,14 @@
   }
   .lg-sidebar-sliding-pill,
   .st-kriteria-pill,
-  .lg-nav-item-idle::before {
+  .lg-nav-item-idle::before,
+  .cal-cta-shimmer::after {
     transition: none !important;
+  }
+  .cal-cell-selected,
+  .cal-cta-shimmer,
+  .cal-detail-enter {
+    animation: none !important;
   }
 }
 
@@ -1001,5 +1007,207 @@ html.has-custom-cursor select {
   .theme-cursor-layer {
     display: none !important;
   }
+}
+
+/* ================= KALENDER ST&SPD AMBIENT GLOW & SHIMMER ================= */
+@keyframes calSelectedRingGlowLight {
+  0%, 100% {
+    box-shadow:
+      0 0 0 2px rgba(5, 150, 105, 0.85),
+      0 0 14px -2px rgba(16, 185, 129, 0.36),
+      0 0 22px -6px rgba(212, 175, 55, 0.30);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px rgba(16, 185, 129, 0.95),
+      0 0 20px 0px rgba(16, 185, 129, 0.48),
+      0 0 28px -4px rgba(212, 175, 55, 0.42);
+  }
+}
+
+@keyframes calSelectedRingGlowNight {
+  0%, 100% {
+    box-shadow:
+      0 0 0 2px rgba(245, 158, 11, 0.88),
+      0 0 14px -2px rgba(245, 158, 11, 0.42),
+      0 0 22px -6px rgba(212, 175, 55, 0.32);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px rgba(251, 191, 36, 0.96),
+      0 0 22px 0px rgba(245, 158, 11, 0.56),
+      0 0 30px -4px rgba(212, 175, 55, 0.44);
+  }
+}
+
+@keyframes calSelectedRingGlowDark {
+  0%, 100% {
+    box-shadow:
+      0 0 0 2px rgba(16, 185, 129, 0.90),
+      0 0 16px -2px rgba(16, 185, 129, 0.46),
+      0 0 24px -6px rgba(212, 175, 55, 0.28);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px rgba(52, 211, 153, 0.98),
+      0 0 24px 0px rgba(16, 185, 129, 0.60),
+      0 0 30px -4px rgba(212, 175, 55, 0.40);
+  }
+}
+
+.cal-cell-selected {
+  position: relative;
+  z-index: 10;
+  animation: calSelectedRingGlowLight 2.6s ease-in-out infinite;
+}
+
+.cal-cell-selected::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 45%,
+    rgba(16, 185, 129, 0.20) 0%,
+    rgba(212, 175, 55, 0.12) 48%,
+    transparent 82%
+  );
+}
+
+html.theme-night .cal-cell-selected {
+  animation-name: calSelectedRingGlowNight;
+}
+
+html.theme-night .cal-cell-selected::before {
+  background: radial-gradient(
+    circle at 50% 45%,
+    rgba(245, 158, 11, 0.24) 0%,
+    rgba(212, 175, 55, 0.14) 50%,
+    transparent 84%
+  );
+}
+
+html.dark .cal-cell-selected {
+  animation-name: calSelectedRingGlowDark;
+}
+
+html.dark .cal-cell-selected::before {
+  background: radial-gradient(
+    circle at 50% 45%,
+    rgba(16, 185, 129, 0.26) 0%,
+    rgba(212, 175, 55, 0.12) 50%,
+    transparent 84%
+  );
+}
+
+@keyframes calCtaGlowLight {
+  0%, 100% {
+    box-shadow:
+      0 8px 20px -6px rgba(5, 150, 105, 0.52),
+      0 0 14px -4px rgba(16, 185, 129, 0.34),
+      inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+  50% {
+    box-shadow:
+      0 10px 26px -6px rgba(5, 150, 105, 0.68),
+      0 0 22px -2px rgba(16, 185, 129, 0.48),
+      0 0 18px -6px rgba(212, 175, 55, 0.38),
+      inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  }
+}
+
+@keyframes calCtaGlowNight {
+  0%, 100% {
+    box-shadow:
+      0 8px 20px -6px rgba(234, 88, 12, 0.52),
+      0 0 14px -4px rgba(245, 158, 11, 0.38),
+      inset 0 1px 0 rgba(255, 251, 235, 0.40);
+  }
+  50% {
+    box-shadow:
+      0 10px 26px -6px rgba(234, 88, 12, 0.68),
+      0 0 22px -2px rgba(245, 158, 11, 0.52),
+      inset 0 1px 0 rgba(255, 251, 235, 0.52);
+  }
+}
+
+@keyframes calCtaGlowDark {
+  0%, 100% {
+    box-shadow:
+      0 8px 22px -6px rgba(16, 185, 129, 0.56),
+      0 0 16px -4px rgba(52, 211, 153, 0.36),
+      inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  }
+  50% {
+    box-shadow:
+      0 10px 28px -6px rgba(16, 185, 129, 0.72),
+      0 0 24px -2px rgba(52, 211, 153, 0.52),
+      0 0 18px -6px rgba(212, 175, 55, 0.36),
+      inset 0 1px 0 rgba(255, 255, 255, 0.44);
+  }
+}
+
+.cal-cta-shimmer {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #059669 0%, #047857 62%, #065f46 100%);
+  color: #ffffff;
+  animation: calCtaGlowLight 3s ease-in-out infinite;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), filter 200ms ease;
+}
+
+html.theme-night .cal-cta-shimmer {
+  background: linear-gradient(135deg, #ea580c 0%, #d97706 58%, #f59e0b 100%);
+  animation-name: calCtaGlowNight;
+}
+
+html.dark .cal-cta-shimmer {
+  background: linear-gradient(135deg, #10b981 0%, #059669 62%, #047857 100%);
+  animation-name: calCtaGlowDark;
+}
+
+.cal-cta-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0) 22%,
+    rgba(255, 255, 255, 0.34) 48%,
+    rgba(253, 230, 138, 0.28) 54%,
+    rgba(255, 255, 255, 0) 76%
+  );
+  transform: translate3d(-120%, 0, 0);
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cal-cta-shimmer:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+}
+
+.cal-cta-shimmer:hover::after {
+  transform: translate3d(120%, 0, 0);
+}
+
+.cal-cta-shimmer:active {
+  transform: translateY(0) scale(0.985);
+}
+
+@keyframes calDetailEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.cal-detail-enter {
+  animation: calDetailEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
