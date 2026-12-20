@@ -1,7 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Briefcase,
   Check,
+  ChevronDown,
+  ChevronUp,
   Download,
   Eye,
   FileText,
@@ -17,10 +20,12 @@ import {
   createInitialSpdData,
   formatPpkNameOnly,
   Pegawai,
+  ScheduleConflict,
   SPD_PPK_PRESETS,
   SpdFormData,
   SuratTugasData,
 } from '../types/surat';
+import { formatConflictNomorDisplay } from './ConflictWarningModal';
 import {
   computeDaysDifference,
   formatTanggalSpdIndo,
@@ -38,6 +43,7 @@ interface SpdGeneratorModalProps {
   isOpen: boolean;
   surat: SuratTugasData;
   initialSpdData?: SpdFormData | null;
+  overlapInfos?: ScheduleConflict[];
   onClose: () => void;
   onAutoSyncSpd?: (spd: SpdFormData) => Promise<void>;
   onSpdExported?: (spd: SpdFormData, format: 'docx' | 'pdf') => void;
@@ -603,6 +609,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
   isOpen,
   surat,
   initialSpdData = null,
+  overlapInfos = [],
   onClose,
   onAutoSyncSpd,
   onSpdExported,
@@ -610,6 +617,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
 }) => {
   const { isMobileLayout, isForcedMobile } = useViewport();
   const [activeTab, setActiveTab] = useState<'form' | 'preview'>('form');
+  const [showOverlapDetails, setShowOverlapDetails] = useState<boolean>(false);
   const buildInitialForm = (
     targetSurat: SuratTugasData,
     override?: SpdFormData | null
@@ -939,6 +947,47 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
               activeTab === 'form' || !isMobileLayout ? 'block' : 'hidden'
             }`}
           >
+            {/* NON-BLOCKING INFO BANNER: IRISAN JADWAL DENGAN ST LAIN */}
+            {overlapInfos.length > 0 && (
+              <div className="rounded-xl border border-amber-300 night:border-amber-600/50 dark:border-amber-500/40 bg-amber-50 night:bg-[#2b1a0e] dark:bg-amber-950/35 px-3 py-2.5 text-[11px] text-amber-950 night:text-amber-100 dark:text-amber-100">
+                <button
+                  type="button"
+                  onClick={() => setShowOverlapDetails((prev) => !prev)}
+                  className="w-full flex items-start justify-between gap-2 text-left"
+                >
+                  <span className="flex items-start gap-2 min-w-0">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                    <span className="leading-snug">
+                      <strong className="font-semibold">Info Jadwal (Tidak Memblokir):</strong>{' '}
+                      {overlapInfos.length} pegawai beririsan tanggal dengan ST lain. Unduh SPD tetap berjalan normal.
+                    </span>
+                  </span>
+                  {showOverlapDetails ? (
+                    <ChevronUp className="w-3.5 h-3.5 text-amber-700 dark:text-amber-300 shrink-0 mt-0.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5 text-amber-700 dark:text-amber-300 shrink-0 mt-0.5" />
+                  )}
+                </button>
+                {showOverlapDetails && (
+                  <ul className="mt-2 pt-2 border-t border-amber-200/80 dark:border-amber-500/25 space-y-1.5 pl-5 list-disc">
+                    {overlapInfos.map((info, idx) => (
+                      <li
+                        key={`${info.pegawaiNip}-${info.existingIdSurat}-${idx}`}
+                        className="leading-snug break-words"
+                      >
+                        <strong>{info.pegawaiNama}</strong> —{' '}
+                        <span className="italic">{info.existingKegiatan}</span>{' '}
+                        ({formatConflictNomorDisplay(info.existingNomorSurat)}) ·{' '}
+                        <span className="font-mono-tabular">
+                          {info.overlapDatesDisplay}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
             {/* 1. PILIHAN MODE FORMAT SPD */}
             <div className="p-3.5 bg-slate-50 night:bg-[#2a1b11] dark:bg-slate-800 border border-slate-200 night:border-[#4b3120] dark:border-slate-700 rounded-xl space-y-2">
               <label className="block text-xs font-bold text-slate-900 night:text-amber-50 dark:text-slate-100">

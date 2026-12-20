@@ -1770,28 +1770,38 @@ export default function App() {
       }
 
       // Jika SPD untuk surat induk ini sudah pernah dibuat, langsung tampilkan dialog pilihan
-      // tanpa memunculkan false alarm bentrok jadwal
+      // tanpa memunculkan peringatan bentrok jadwal
       const existingSpd = findSavedSpdForSurat(targetSurat, spdHistory);
       if (existingSpd) {
         setSpdExistsModal({ surat: targetSurat, record: existingSpd });
         return;
       }
 
-      checkConflictsAndProceed(
-        targetSurat,
-        () => {
-          setSpdEditInitialData(null);
-          setSpdModalSurat(targetSurat);
-        },
-        {
-          isSpdFlow: true,
-          excludeIds: [targetSurat.id],
-          skipSameActivityAndDates: true,
-        }
-      );
+      // Langsung buka generator SPD tanpa memblokir dengan modal ConflictWarningModal.
+      // Cek bentrok keras tetap aktif khusus saat membuat/menyimpan/mengunduh ST baru dari Editor.
+      setSpdEditInitialData(null);
+      setSpdModalSurat(targetSurat);
     },
-    [checkConflictsAndProceed, showToast, spdHistory]
+    [showToast, spdHistory]
   );
+
+  // Info ringan non-blocking untuk banner di dalam SpdGeneratorModal (selalu kecualikan idSurat aktif)
+  const spdModalOverlapInfos = useMemo<ScheduleConflict[]>(() => {
+    if (!spdModalSurat) return [];
+    const targetYear = getTargetYearForSurat(spdModalSurat);
+    const extraMigrasi = targetYear === '2026' ? migrasiSt2026Items : [];
+    return findScheduleConflictsAcrossSources(
+      spdModalSurat,
+      sheetRows,
+      arsipList,
+      extraMigrasi,
+      {
+        isSpdFlow: true,
+        excludeIds: [spdModalSurat.id],
+        skipSameActivityAndDates: true,
+      }
+    );
+  }, [spdModalSurat, sheetRows, arsipList, migrasiSt2026Items]);
 
   const handleRedownloadSpdDocx = useCallback(
     async (record: SavedSpdHistoryRecord) => {
@@ -4863,6 +4873,7 @@ export default function App() {
           isOpen={spdModalSurat !== null}
           surat={spdModalSurat}
           initialSpdData={spdEditInitialData}
+          overlapInfos={spdModalOverlapInfos}
           onClose={() => {
             setSpdModalSurat(null);
             setSpdEditInitialData(null);
