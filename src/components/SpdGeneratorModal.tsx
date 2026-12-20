@@ -9,6 +9,8 @@ import {
   Printer,
   Sparkles,
   X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { useViewport } from '../contexts/ViewportContext';
 import {
@@ -77,11 +79,11 @@ export const SpdPagePair: React.FC<SpdPagePairProps> = ({
   const isDenseFollowers = followers.length >= 4;
   const page1Class = isExportHost
     ? 'spd-page-a4 bg-white text-black px-[12.7mm] py-[10mm] w-[210mm] h-[297mm] flex flex-col text-[9.5pt] leading-[1.24] box-border'
-    : 'spd-page-a4 bg-white text-black px-8 py-6 sm:px-[12.7mm] sm:py-[10mm] shadow-lg border border-slate-300 text-[9.2pt] leading-[1.24] min-h-[1080px] flex flex-col box-border';
+    : 'spd-page-a4 bg-white text-black w-full max-w-[210mm] min-w-[210mm] min-h-[297mm] box-border p-8 shadow-lg mx-auto overflow-visible border border-slate-300 text-[9.4pt] leading-[1.24] flex flex-col';
 
   const page2Class = isExportHost
     ? 'spd-page-a4 bg-white text-black px-[12.7mm] py-[10mm] w-[210mm] h-[297mm] flex flex-col text-[9.2pt] leading-[1.2] box-border'
-    : 'spd-page-a4 bg-white text-black px-8 py-6 sm:px-[12.7mm] sm:py-[10mm] shadow-lg border border-slate-300 text-[9pt] leading-[1.2] min-h-[1080px] flex flex-col box-border';
+    : 'spd-page-a4 bg-white text-black w-full max-w-[210mm] min-w-[210mm] min-h-[297mm] box-border p-8 shadow-lg mx-auto overflow-visible border border-slate-300 text-[9.2pt] leading-[1.2] flex flex-col';
 
   const serifStyle: React.CSSProperties = {
     fontFamily: '"Times New Roman", Times, serif',
@@ -97,27 +99,32 @@ export const SpdPagePair: React.FC<SpdPagePairProps> = ({
       {/* ========================================================= */}
       <div className={page1Class} style={serifStyle}>
         {/* TOP HEADER (2 KOLOM TANPA GARIS) */}
-        <div className="grid grid-cols-[1.15fr_1fr] gap-4 pb-1.5">
-          <div className="text-[9pt] leading-[1.28]">
+        <div className="grid grid-cols-[1.15fr_1fr] gap-4 pb-1.5 w-full min-w-0">
+          <div className="text-[9pt] leading-[1.28] min-w-0 break-words">
             <div>KEMENTERIAN NEGARA / LEMBAGA :</div>
             <div>KANTOR KEMENTERIAN AGAMA KABUPATEN JEMBER</div>
           </div>
-          <table className="w-full text-[9pt] leading-[1.28] border-collapse">
+          <table className="w-full table-fixed text-[9pt] leading-[1.28] border-collapse">
+            <colgroup>
+              <col style={{ width: '74px' }} />
+              <col style={{ width: '12px' }} />
+              <col />
+            </colgroup>
             <tbody>
               <tr>
-                <td className="w-[74px] align-top">Lembar Ke</td>
-                <td className="w-3 text-center align-top">:</td>
-                <td className="align-top" />
+                <td className="align-top">Lembar Ke</td>
+                <td className="text-center align-top">:</td>
+                <td className="align-top break-words" />
               </tr>
               <tr>
                 <td className="align-top">Kode No</td>
                 <td className="text-center align-top">:</td>
-                <td className="align-top" />
+                <td className="align-top break-words" />
               </tr>
               <tr>
                 <td className="align-top">Nomor</td>
                 <td className="text-center align-top">:</td>
-                <td className="align-top whitespace-pre-wrap">
+                <td className="align-top whitespace-pre-wrap break-words">
                   {formattedNomorSpd}
                 </td>
               </tr>
@@ -132,7 +139,7 @@ export const SpdPagePair: React.FC<SpdPagePairProps> = ({
 
         {/* TABEL UTAMA BERBINGKAI RESMI (10 POIN) */}
         <table
-          className={`w-full border-collapse border border-black ${
+          className={`w-full table-fixed border-collapse border border-black break-words ${
             isDenseFollowers ? 'text-[9pt] leading-[1.2]' : 'text-[9.5pt] leading-[1.24]'
           }`}
         >
@@ -411,7 +418,7 @@ export const SpdPagePair: React.FC<SpdPagePairProps> = ({
         className={page2Class}
         style={{ ...serifStyle, pageBreakBefore: 'always' }}
       >
-        <table className="w-full flex-1 h-full border-collapse border border-black text-[9.2pt] leading-[1.2]">
+        <table className="w-full table-fixed flex-1 h-full border-collapse border border-black text-[9.2pt] leading-[1.2] break-words">
           <colgroup>
             <col style={{ width: '50%' }} />
             <col style={{ width: '50%' }} />
@@ -420,36 +427,36 @@ export const SpdPagePair: React.FC<SpdPagePairProps> = ({
             {/* BLOK I */}
             <tr>
               <td className="border border-black px-2 py-1.5 align-top" />
-              <td className="border border-black px-2 py-1.5 align-top">
-                <div className="flex flex-col justify-between h-full">
-                  <div>
-                    <div className="grid grid-cols-[18px_118px_12px_1fr]">
+              <td className="border border-black px-2 py-1.5 align-top overflow-hidden">
+                <div className="flex flex-col justify-between h-full min-w-0">
+                  <div className="min-w-0">
+                    <div className="grid grid-cols-[18px_98px_10px_minmax(0,1fr)] items-start">
                       <span>I.</span>
                       <span>Berangkat dari</span>
                       <span className="text-center">:</span>
-                      <span>{tempatBerangkat}</span>
+                      <span className="min-w-0 break-words">{tempatBerangkat}</span>
                     </div>
                     <div className="pl-[18px] text-[8.8pt]">
                       (Tempat Kedudukan)
                     </div>
-                    <div className="grid grid-cols-[18px_118px_12px_1fr]">
+                    <div className="grid grid-cols-[18px_98px_10px_minmax(0,1fr)] items-start">
                       <span />
                       <span>Ke</span>
                       <span className="text-center">:</span>
-                      <span>{tujuanVisum}</span>
+                      <span className="min-w-0 break-words">{tujuanVisum}</span>
                     </div>
-                    <div className="grid grid-cols-[18px_118px_12px_1fr]">
+                    <div className="grid grid-cols-[18px_98px_10px_minmax(0,1fr)] items-start">
                       <span />
                       <span>Pada Tanggal</span>
                       <span className="text-center">:</span>
-                      <span>{tglBerangkatIndo}</span>
+                      <span className="min-w-0 break-words">{tglBerangkatIndo}</span>
                     </div>
-                    <div className="pl-[18px] mt-1">
+                    <div className="pl-[18px] mt-1 break-words">
                       <div>Kepala Kantor Kementerian Agama</div>
                       <div>Kabupaten Jember</div>
                     </div>
                   </div>
-                  <div className="pl-[18px] pt-[36pt]">
+                  <div className="pl-[18px] pt-[36pt] break-words">
                     {formData.namaKepalaKantor || 'Dr. SANTOSO, S.Ag, M.Pd.'}
                   </div>
                 </div>
@@ -459,50 +466,58 @@ export const SpdPagePair: React.FC<SpdPagePairProps> = ({
             {/* BLOK II, III, IV, V (KOSONG UNTUK STEMPEL INSTANSI TUJUAN) */}
             {(['II', 'III', 'IV', 'V'] as const).map((roman) => (
               <tr key={roman}>
-                <td className="border border-black px-2 py-1.5 align-top">
-                  <div className="flex flex-col justify-between h-full">
-                    <div>
-                      <div className="grid grid-cols-[24px_92px_12px_1fr]">
+                <td className="border border-black px-2 py-1.5 align-top overflow-hidden">
+                  <div className="flex flex-col justify-between h-full min-w-0">
+                    <div className="min-w-0">
+                      <div className="grid grid-cols-[22px_88px_10px_minmax(0,1fr)] items-start">
                         <span>{roman}.</span>
                         <span>Tiba di</span>
                         <span className="text-center">:</span>
                         <span />
                       </div>
-                      <div className="grid grid-cols-[24px_92px_12px_1fr]">
+                      <div className="grid grid-cols-[22px_88px_10px_minmax(0,1fr)] items-start">
                         <span />
                         <span>Pada Tanggal</span>
                         <span className="text-center">:</span>
                         <span />
                       </div>
-                      <div className="pl-[24px]">Kepala</div>
+                      <div className="pl-[22px]">Kepala</div>
                     </div>
-                    <div className="pl-[24px] pt-[34pt]">
-                      (...............................................................................)
+                    <div className="pl-[22px] pt-[34pt] pr-1">
+                      <div className="flex items-end w-full">
+                        <span>(</span>
+                        <span className="flex-1 border-b border-dotted border-black mx-0.5 mb-[2px]" />
+                        <span>)</span>
+                      </div>
                     </div>
                   </div>
                 </td>
-                <td className="border border-black px-2 py-1.5 align-top">
-                  <div className="flex flex-col justify-between h-full">
-                    <div>
-                      <div className="grid grid-cols-[105px_12px_1fr]">
+                <td className="border border-black px-2 py-1.5 align-top overflow-hidden">
+                  <div className="flex flex-col justify-between h-full min-w-0">
+                    <div className="min-w-0">
+                      <div className="grid grid-cols-[96px_10px_minmax(0,1fr)] items-start">
                         <span>Berangkat dari</span>
                         <span className="text-center">:</span>
                         <span />
                       </div>
-                      <div className="grid grid-cols-[105px_12px_1fr]">
+                      <div className="grid grid-cols-[96px_10px_minmax(0,1fr)] items-start">
                         <span>Ke</span>
                         <span className="text-center">:</span>
                         <span />
                       </div>
-                      <div className="grid grid-cols-[105px_12px_1fr]">
+                      <div className="grid grid-cols-[96px_10px_minmax(0,1fr)] items-start">
                         <span>Pada Tanggal</span>
                         <span className="text-center">:</span>
                         <span />
                       </div>
                       <div>Kepala</div>
                     </div>
-                    <div className="pt-[30pt]">
-                      (..............................................................................)
+                    <div className="pt-[30pt] pr-1">
+                      <div className="flex items-end w-full">
+                        <span>(</span>
+                        <span className="flex-1 border-b border-dotted border-black mx-0.5 mb-[2px]" />
+                        <span>)</span>
+                      </div>
                     </div>
                   </div>
                 </td>
@@ -511,42 +526,42 @@ export const SpdPagePair: React.FC<SpdPagePairProps> = ({
 
             {/* BLOK VI (PENGESAHAN KEMBALI OLEH PPK - HANYA NAMA TANPA NIP & GELAR) */}
             <tr>
-              <td className="border border-black px-2 py-1.5 align-top">
-                <div className="flex flex-col justify-between h-full">
-                  <div>
-                    <div className="grid grid-cols-[24px_118px_12px_1fr]">
+              <td className="border border-black px-2 py-1.5 align-top overflow-hidden">
+                <div className="flex flex-col justify-between h-full min-w-0">
+                  <div className="min-w-0">
+                    <div className="grid grid-cols-[22px_96px_10px_minmax(0,1fr)] items-start">
                       <span>VI.</span>
                       <span>Tiba di</span>
                       <span className="text-center">:</span>
                       <span />
                     </div>
-                    <div className="pl-[24px] text-[8.8pt]">
+                    <div className="pl-[22px] text-[8.8pt]">
                       (Tempat Kedudukan)
                     </div>
-                    <div className="grid grid-cols-[24px_118px_12px_1fr]">
+                    <div className="grid grid-cols-[22px_96px_10px_minmax(0,1fr)] items-start">
                       <span />
                       <span>Pada Tanggal</span>
                       <span className="text-center">:</span>
                       <span />
                     </div>
-                    <div className="pl-[24px] mt-1">
+                    <div className="pl-[22px] mt-1">
                       Pejabat Pembuat Komitmen
                     </div>
                   </div>
-                  <div className="pl-[24px] pt-[36pt]">{ppkName}</div>
+                  <div className="pl-[22px] pt-[36pt] break-words">{ppkName}</div>
                 </div>
               </td>
-              <td className="border border-black px-2 py-1.5 align-top">
-                <div className="flex flex-col justify-between h-full">
+              <td className="border border-black px-2 py-1.5 align-top overflow-hidden">
+                <div className="flex flex-col justify-between h-full min-w-0">
                   <div>
-                    <div className="text-justify leading-[1.2]">
+                    <div className="text-justify leading-[1.2] break-words">
                       Telah diperiksa dengan keterangan bahwa perjalanan
                       tersebut atas perintahnya dan semata-mata untuk kepentingan
                       jabatan dalam waktu yang sesingkat-singkatnya.
                     </div>
                     <div className="mt-1">Pejabat Pembuat Komitmen</div>
                   </div>
-                  <div className="pt-[36pt]">{ppkName}</div>
+                  <div className="pt-[36pt] break-words">{ppkName}</div>
                 </div>
               </td>
             </tr>
@@ -619,7 +634,69 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
   const [exportType, setExportType] = useState<'docx' | 'pdf' | null>(null);
 
   const printContainerRef = useRef<HTMLDivElement | null>(null);
+  const previewViewportRef = useRef<HTMLDivElement | null>(null);
   const pdfExportHostRef = useRef<HTMLDivElement | null>(null);
+
+  const [zoomMode, setZoomMode] = useState<'fit' | 'manual'>('fit');
+  const [manualScale, setManualScale] = useState<number>(0.7);
+  const [fitScale, setFitScale] = useState<number>(0.7);
+  const [unscaledSize, setUnscaledSize] = useState<{ w: number; h: number }>({
+    w: 794,
+    h: 2260,
+  });
+
+  // Lock background page scroll while modal is open
+  useEffect(() => {
+    if (!isOpen || typeof document === 'undefined') return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen]);
+
+  // Measure preview viewport & paper stack for tight Fit-to-Width auto-scaling
+  useEffect(() => {
+    if (!isOpen || typeof ResizeObserver === 'undefined') return;
+
+    const A4_WIDTH_PX = 794; // 210mm @ 96dpi
+    const measureViewport = () => {
+      const vp = previewViewportRef.current;
+      if (!vp) return;
+      const available = vp.clientWidth - 40; // leave breathing room on both sides
+      if (available > 0) {
+        const computed = Math.max(0.42, Math.min(1, available / A4_WIDTH_PX));
+        setFitScale(Number(computed.toFixed(3)));
+      }
+    };
+
+    const measureContent = () => {
+      const el = printContainerRef.current;
+      if (!el) return;
+      const nextW = Math.max(A4_WIDTH_PX, el.scrollWidth);
+      const nextH = Math.max(1123, el.scrollHeight);
+      setUnscaledSize((prev) =>
+        prev.w === nextW && prev.h === nextH ? prev : { w: nextW, h: nextH }
+      );
+    };
+
+    measureViewport();
+    measureContent();
+
+    const roViewport = new ResizeObserver(measureViewport);
+    const roContent = new ResizeObserver(measureContent);
+    if (previewViewportRef.current) {
+      roViewport.observe(previewViewportRef.current);
+    }
+    if (printContainerRef.current) {
+      roContent.observe(printContainerRef.current);
+    }
+
+    return () => {
+      roViewport.disconnect();
+      roContent.disconnect();
+    };
+  }, [isOpen, activeTab, isMobileLayout, formData.formatMode, previewPegawaiIndex, formData.pegawaiList.length]);
 
   // Reset form when opening for a different Surat Tugas or prefill override
   const suratId = surat.id;
@@ -631,9 +708,20 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
   useEffect(() => {
     setFormData(initialData);
     setPreviewPegawaiIndex(0);
+    setZoomMode('fit');
   }, [initialData]);
 
   if (!isOpen) return null;
+
+  const activeScale = zoomMode === 'fit' ? fitScale : manualScale;
+  const scalePercent = Math.round(activeScale * 100);
+  const handleZoomStep = (delta: number) => {
+    setZoomMode('manual');
+    setManualScale((prev) => {
+      const base = zoomMode === 'fit' ? fitScale : prev;
+      return Math.max(0.4, Math.min(1.25, Number((base + delta).toFixed(2))));
+    });
+  };
 
   const handlePpkPresetChange = (presetId: 'triastono' | 'pitono' | 'manual') => {
     if (presetId === 'manual') {
@@ -777,29 +865,29 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 no-print ${
-        isMobileLayout ? 'p-0' : 'p-3 sm:p-5'
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm no-print ${
+        isMobileLayout ? 'p-0' : 'p-3 sm:p-4'
       } ${isForcedMobile ? 'max-w-[430px] mx-auto' : ''}`}
       role="dialog"
       aria-modal="true"
       aria-label="Generator Surat Perjalanan Dinas (SPD)"
     >
       <div
-        className={`w-full st-surface overflow-hidden flex flex-col shadow-2xl ${
+        className={`w-full overflow-hidden flex flex-col shadow-2xl bg-white night:bg-[#1f140d] dark:bg-slate-900 ${
           isMobileLayout
             ? 'h-full rounded-none border-0'
-            : 'max-w-5xl h-[92vh] border st-border rounded-2xl'
+            : 'w-[96vw] max-w-[1280px] h-[90vh] border border-slate-200 night:border-[#4b3120] dark:border-slate-700 rounded-2xl'
         }`}
       >
-        {/* MODAL HEADER */}
-        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b st-border bg-[#0B5D3B]/5 night:bg-[#3a2414]/80 dark:bg-emerald-950/30 shrink-0">
+        {/* MODAL HEADER (STICKY SOLID) */}
+        <div className="sticky top-0 z-10 flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-slate-200 night:border-[#4b3120] dark:border-slate-700 bg-slate-50 night:bg-[#2a1b11] dark:bg-slate-900 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Briefcase className="w-5 h-5 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 shrink-0" />
+            <Briefcase className="w-5 h-5 text-[#0B5D3B] night:text-amber-300 dark:text-emerald-400 shrink-0" />
             <div>
-              <h2 className="text-sm sm:text-base font-bold st-text-primary truncate">
+              <h2 className="text-sm sm:text-base font-bold text-slate-900 night:text-amber-50 dark:text-slate-100 truncate">
                 Generator Surat Perjalanan Dinas (SPD)
               </h2>
-              <p className="text-[11px] st-text-muted truncate">
+              <p className="text-[11px] text-slate-600 night:text-amber-200/80 dark:text-slate-400 truncate">
                 Terintegrasi otomatis dari Surat Tugas · Format 2 Halaman Resmi
               </p>
             </div>
@@ -808,7 +896,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
             type="button"
             disabled={isExporting}
             onClick={onClose}
-            className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center st-text-muted hover:text-slate-800 dark:hover:text-slate-200 rounded-lg shrink-0 disabled:opacity-50"
+            className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center text-slate-500 night:text-amber-200/80 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 night:hover:bg-white/10 dark:hover:bg-slate-800 rounded-lg shrink-0 disabled:opacity-50 transition-colors"
             aria-label="Tutup dialog"
           >
             <X className="w-5 h-5" />
@@ -816,14 +904,14 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
         </div>
 
         {/* MOBILE VIEW SWITCHER TABS (FORM vs PRATINJAU) */}
-        <div className="flex lg:hidden border-b st-border st-surface-muted p-1 shrink-0">
+        <div className="flex lg:hidden border-b border-slate-200 night:border-[#4b3120] dark:border-slate-700 bg-slate-100 night:bg-[#26180f] dark:bg-slate-800 p-1 shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab('form')}
             className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
               activeTab === 'form'
-                ? 'st-surface text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 shadow-xs'
-                : 'st-text-secondary'
+                ? 'bg-white night:bg-[#3a2518] dark:bg-slate-900 text-[#0B5D3B] night:text-amber-300 dark:text-emerald-400 shadow-xs'
+                : 'text-slate-600 night:text-amber-200/75 dark:text-slate-400'
             }`}
           >
             <FileText className="w-4 h-4" />
@@ -834,8 +922,8 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
             onClick={() => setActiveTab('preview')}
             className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
               activeTab === 'preview'
-                ? 'st-surface text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 shadow-xs'
-                : 'st-text-secondary'
+                ? 'bg-white night:bg-[#3a2518] dark:bg-slate-900 text-[#0B5D3B] night:text-amber-300 dark:text-emerald-400 shadow-xs'
+                : 'text-slate-600 night:text-amber-200/75 dark:text-slate-400'
             }`}
           >
             <Eye className="w-4 h-4" />
@@ -844,16 +932,16 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
         </div>
 
         {/* MODAL MAIN BODY (SPLIT 2 COLUMNS ON DESKTOP) */}
-        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[440px_1fr] overflow-hidden">
-          {/* LEFT COLUMN: FORM CONTROLS */}
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[430px_1fr] overflow-hidden bg-white night:bg-[#1f140d] dark:bg-slate-900">
+          {/* LEFT COLUMN: FORM CONTROLS (SOLID + CLEAN DIVIDER) */}
           <div
-            className={`overflow-y-auto p-4 sm:p-5 space-y-4 border-r st-border ${
+            className={`overflow-y-auto px-5 py-4 sm:px-6 sm:py-5 space-y-4 bg-white night:bg-[#1f140d] dark:bg-slate-900 lg:border-r border-slate-200 night:border-[#4b3120] dark:border-slate-700 ${
               activeTab === 'form' || !isMobileLayout ? 'block' : 'hidden'
             }`}
           >
             {/* 1. PILIHAN MODE FORMAT SPD */}
-            <div className="p-3.5 st-surface-muted border st-border rounded-xl space-y-2">
-              <label className="block text-xs font-bold st-text-primary">
+            <div className="p-3.5 bg-slate-50 night:bg-[#2a1b11] dark:bg-slate-800 border border-slate-200 night:border-[#4b3120] dark:border-slate-700 rounded-xl space-y-2">
+              <label className="block text-xs font-bold text-slate-900 night:text-amber-50 dark:text-slate-100">
                 1. Mode Format Dokumen SPD
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1207,26 +1295,26 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
 
           {/* RIGHT COLUMN: LIVE INTERACTIVE PREVIEW */}
           <div
-            className={`flex-1 flex flex-col min-h-0 st-desk overflow-hidden ${
+            className={`flex-1 flex flex-col min-h-0 min-w-0 bg-slate-200 night:bg-[#140d08] dark:bg-slate-800/60 overflow-hidden ${
               activeTab === 'preview' || !isMobileLayout ? 'flex' : 'hidden'
             }`}
           >
-            {/* PREVIEW TOOLBAR */}
-            <div className="px-4 py-2.5 border-b st-border st-surface flex flex-wrap items-center justify-between gap-2 shrink-0">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold st-text-primary">
+            {/* PREVIEW TOOLBAR (SOLID + ZOOM CONTROLS - / Fit / +) */}
+            <div className="px-4 sm:px-5 py-2.5 border-b border-slate-300 night:border-[#4b3120] dark:border-slate-700 bg-slate-50 night:bg-[#2a1b11] dark:bg-slate-900 flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <span className="text-xs font-semibold text-slate-900 night:text-amber-50 dark:text-slate-100 whitespace-nowrap">
                   Pratinjau SPD 2 Halaman
                 </span>
                 {formData.formatMode === 'per_file' &&
                   effectivePegawaiList.length > 1 && (
-                    <div className="flex items-center gap-1 text-xs">
-                      <span className="st-text-muted">· Pratinjau Pegawai:</span>
+                    <div className="flex items-center gap-1 text-xs min-w-0">
+                      <span className="text-slate-500 night:text-amber-200/70 dark:text-slate-400">·</span>
                       <select
                         value={previewPegawaiIndex}
                         onChange={(e) =>
                           setPreviewPegawaiIndex(Number(e.target.value))
                         }
-                        className="px-2 py-0.5 text-xs st-input border rounded"
+                        className="px-2 py-0.5 text-xs bg-white night:bg-[#1f140d] dark:bg-slate-800 text-slate-900 night:text-amber-50 dark:text-slate-100 border border-slate-300 night:border-[#5a3b26] dark:border-slate-600 rounded max-w-[200px]"
                       >
                         {effectivePegawaiList.map((p, idx) => (
                           <option key={p.id || idx} value={idx}>
@@ -1237,25 +1325,80 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
                     </div>
                   )}
               </div>
-              <div className="text-[11px] st-text-muted font-mono-tabular">
-                {formData.formatMode === 'gabung'
-                  ? `Mode Gabung: 1 Pemimpin + ${previewFollowers.length} Pengikut`
-                  : `Mode Per File: ${effectivePegawaiList.length} Lembar Terpisah`}
+
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="hidden xl:inline text-[11px] text-slate-500 night:text-amber-200/75 dark:text-slate-400 font-mono-tabular whitespace-nowrap">
+                  {formData.formatMode === 'gabung'
+                    ? `Gabung: 1 + ${previewFollowers.length}`
+                    : `Per File: ${effectivePegawaiList.length}`}
+                </span>
+                {/* Zoom Controls: − / Fit / + */}
+                <div
+                  role="group"
+                  aria-label="Skala pratinjau kertas A4"
+                  className="inline-flex items-center rounded-lg border border-slate-300 night:border-[#5a3b26] dark:border-slate-600 bg-white night:bg-[#1f140d] dark:bg-slate-800 overflow-hidden"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleZoomStep(-0.1)}
+                    title="Perkecil pratinjau"
+                    aria-label="Perkecil pratinjau"
+                    className="px-2 py-1 text-slate-700 night:text-amber-100 dark:text-slate-200 hover:bg-slate-100 night:hover:bg-white/10 dark:hover:bg-slate-700 transition-colors"
+                  >
+                    <ZoomOut className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setZoomMode('fit')}
+                    title="Sesuaikan otomatis ke lebar panel (Fit)"
+                    className={`px-2.5 py-1 text-[11px] font-mono-tabular font-semibold border-x border-slate-300 night:border-[#5a3b26] dark:border-slate-600 transition-colors whitespace-nowrap ${
+                      zoomMode === 'fit'
+                        ? 'bg-[#0B5D3B]/10 night:bg-amber-500/20 dark:bg-emerald-500/20 text-[#0B5D3B] night:text-amber-200 dark:text-emerald-300'
+                        : 'text-slate-700 night:text-amber-100 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    Fit · {scalePercent}%
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleZoomStep(0.1)}
+                    title="Perbesar pratinjau"
+                    aria-label="Perbesar pratinjau"
+                    className="px-2 py-1 text-slate-700 night:text-amber-100 dark:text-slate-200 hover:bg-slate-100 night:hover:bg-white/10 dark:hover:bg-slate-700 transition-colors"
+                  >
+                    <ZoomIn className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             </div>
 
-            {/* PREVIEW CANVAS */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6 flex justify-center">
+            {/* PREVIEW CANVAS (TIGHT AUTO-SCALE + CLEAN SCROLLBARS) */}
+            <div
+              ref={previewViewportRef}
+              className="flex-1 min-h-0 overflow-y-auto overflow-x-auto bg-slate-200/90 night:bg-[#140d08] dark:bg-slate-800/60 p-4 sm:p-5 pl-6"
+            >
               <div
-                ref={printContainerRef}
-                id="spd-print-container"
-                className="w-full max-w-[794px] space-y-6"
+                className="mx-auto relative"
+                style={{
+                  width: `${Math.ceil(unscaledSize.w * activeScale)}px`,
+                  height: `${Math.ceil(unscaledSize.h * activeScale)}px`,
+                }}
               >
-                <SpdPagePair
-                  formData={formData}
-                  pegawaiTarget={previewCurrentPegawai}
-                  followers={previewFollowers}
-                />
+                <div
+                  ref={printContainerRef}
+                  id="spd-print-container"
+                  className="w-[210mm] min-w-[210mm] space-y-6 origin-top-left"
+                  style={{
+                    transform: `scale(${activeScale})`,
+                    transformOrigin: 'top left',
+                  }}
+                >
+                  <SpdPagePair
+                    formData={formData}
+                    pegawaiTarget={previewCurrentPegawai}
+                    followers={previewFollowers}
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -1280,10 +1423,10 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
           ))}
         </div>
 
-        {/* MODAL FOOTER ACTION BAR */}
-        <div className="px-4 sm:px-6 py-3.5 border-t st-border st-surface-muted flex flex-wrap items-center justify-between gap-2.5 shrink-0">
-          <div className="flex items-center gap-2 text-xs st-text-muted">
-            <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+        {/* MODAL FOOTER ACTION BAR (SOLID) */}
+        <div className="px-4 sm:px-6 py-3.5 border-t border-slate-200 night:border-[#4b3120] dark:border-slate-700 bg-slate-50 night:bg-[#2a1b11] dark:bg-slate-900 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 text-xs text-slate-600 night:text-amber-200/80 dark:text-slate-300">
+            <Sparkles className="w-4 h-4 text-emerald-600 night:text-amber-400 dark:text-emerald-400 shrink-0" />
             <span>
               {formData.formatMode === 'gabung'
                 ? `1 Dokumen Gabung · ${effectivePegawaiList.length} Pegawai`
@@ -1296,7 +1439,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
               type="button"
               disabled={isExporting}
               onClick={onClose}
-              className="min-h-[42px] px-4 py-2 text-xs font-medium st-text-secondary st-surface border st-border rounded-lg hover:opacity-90 disabled:opacity-50"
+              className="min-h-[42px] px-4 py-2 text-xs font-medium text-slate-700 night:text-amber-100 dark:text-slate-200 bg-white night:bg-[#1f140d] dark:bg-slate-800 border border-slate-300 night:border-[#5a3b26] dark:border-slate-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 transition-colors"
             >
               Tutup
             </button>

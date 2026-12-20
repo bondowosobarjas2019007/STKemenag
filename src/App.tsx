@@ -2713,27 +2713,45 @@ export default function App() {
             onMouseEnter={() => setSidebarHovered(true)}
             onMouseLeave={() => setSidebarHovered(false)}
             className={`no-print lg-glass-sidebar lg-sidebar-expand sticky top-3 xl:top-3.5 h-[calc(100vh-1.5rem)] xl:h-[calc(100vh-1.75rem)] rounded-3xl flex flex-col justify-between z-40 shrink-0 ${
-              sidebarExpanded ? 'w-[248px]' : 'w-[72px]'
+              sidebarExpanded
+                ? 'w-[240px] px-3 items-stretch'
+                : 'w-[72px] px-0 items-center'
             }`}
           >
             {/* Top Brand Area */}
-            <div className="flex flex-col min-h-0">
-              <div className="flex items-center justify-between px-3 pt-4 pb-3 gap-1">
+            <div
+              className={`flex flex-col min-h-0 w-full ${
+                sidebarExpanded ? 'items-stretch' : 'items-center'
+              }`}
+            >
+              <div
+                className={`w-full pt-4 pb-3 flex items-center ${
+                  sidebarExpanded ? 'justify-between gap-2' : 'justify-center'
+                }`}
+              >
                 <a
                   href="#editor"
                   onClick={(e) => {
                     e.preventDefault();
                     setActiveTab('editor');
                   }}
-                  className="flex items-center gap-3 flex-1 min-w-0 px-1 rounded-xl"
+                  className={
+                    sidebarExpanded
+                      ? 'flex items-center gap-3 flex-1 min-w-0 rounded-xl'
+                      : 'w-11 h-11 mx-auto p-0 flex items-center justify-center rounded-xl shrink-0'
+                  }
                   title="STKEMENAG — Kemenag Kab. Jember"
                 >
-                  <div className="lg-logo-frame w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
+                  <div
+                    className={`w-11 h-11 rounded-xl bg-white p-1.5 flex items-center justify-center shrink-0 shadow-sm border border-slate-200/70 dark:border-white/20 ${
+                      sidebarExpanded ? '' : 'mx-auto'
+                    }`}
+                  >
                     <SafeLogoImage
                       src="/assets/aistudio/Gemini_Generated_Image_qqg62dqqg62dqqg6_d775907c.jpeg"
                       alt="Logo STKEMENAG"
-                      className="w-6 h-6 object-contain object-center shrink-0 rounded-md"
-                      fallback={<LogoStKemenagSvg className="w-6 h-6 shrink-0" />}
+                      className="w-full h-full object-contain"
+                      fallback={<LogoStKemenagSvg className="w-full h-full" />}
                     />
                   </div>
                   {sidebarExpanded && (
@@ -2769,12 +2787,19 @@ export default function App() {
                 )}
               </div>
 
-              <div className="lg-kemenag-trim mx-3" aria-hidden="true" />
+              <div
+                className={`lg-kemenag-trim ${
+                  sidebarExpanded ? 'w-full' : 'w-10 mx-auto'
+                }`}
+                aria-hidden="true"
+              />
 
               {/* Primary Navigation */}
               <nav
                 aria-label="Menu utama"
-                className="mt-4 flex flex-col items-stretch gap-2 px-3"
+                className={`mt-4 w-full flex flex-col gap-2 ${
+                  sidebarExpanded ? 'items-stretch' : 'items-center'
+                }`}
               >
                 {navItems.map(({ id, label, meta, Icon }) => {
                   const isActive = activeTab === id;
@@ -2785,15 +2810,23 @@ export default function App() {
                       onClick={() => setActiveTab(id)}
                       title={meta ? `${label} (${meta})` : label}
                       aria-current={isActive ? 'page' : undefined}
-                      className={`group flex items-center w-full h-11 px-1 rounded-xl text-xs font-semibold transition-all whitespace-nowrap overflow-hidden ${
-                        isActive ? 'lg-nav-active' : 'lg-nav-idle'
-                      }`}
+                      className={`group rounded-xl text-xs font-semibold transition-all ${
+                        sidebarExpanded
+                          ? 'w-full px-3 h-11 flex items-center justify-start gap-3 whitespace-nowrap overflow-hidden'
+                          : 'w-11 h-11 mx-auto p-0 flex items-center justify-center'
+                      } ${isActive ? 'lg-nav-active' : 'lg-nav-idle'}`}
                     >
-                      <span className="w-10 h-10 shrink-0 flex items-center justify-center">
+                      <span
+                        className={
+                          sidebarExpanded
+                            ? 'w-6 h-6 shrink-0 flex items-center justify-center'
+                            : 'flex items-center justify-center'
+                        }
+                      >
                         <Icon className="w-5 h-5 shrink-0" />
                       </span>
                       {sidebarExpanded && (
-                        <span className="flex-1 flex items-center justify-between gap-2 pr-2.5 min-w-0">
+                        <span className="flex-1 flex items-center justify-between gap-2 min-w-0">
                           <span className="truncate">{label}</span>
                           {meta && (
                             <span
@@ -2813,8 +2846,76 @@ export default function App() {
             </div>
 
             {/* Bottom Utility Stack */}
-            <div className="flex flex-col items-stretch gap-2 px-3 pb-4 pt-2">
-              <div className="lg-kemenag-trim mb-1" aria-hidden="true" />
+            <div
+              className={`w-full flex flex-col gap-2 pb-4 pt-2 ${
+                sidebarExpanded ? 'items-stretch' : 'items-center'
+              }`}
+            >
+              <div
+                className={`lg-kemenag-trim mb-1 ${
+                  sidebarExpanded ? 'w-full' : 'w-10 mx-auto'
+                }`}
+                aria-hidden="true"
+              />
+
+              {/* TOGGLE KURSOR KUSTOM LAPTOP */}
+              {hasFinePointer && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !customCursorEnabled;
+                    setCustomCursorEnabled(next);
+                    writeCustomCursorEnabled(next);
+                    showToast(
+                      next
+                        ? 'Kursor kustom diaktifkan'
+                        : 'Kursor kustom dinonaktifkan (kursor bawaan aktif)'
+                    );
+                  }}
+                  aria-pressed={customCursorEnabled}
+                  aria-label={`Kursor Kustom: ${customCursorEnabled ? 'Aktif' : 'Nonaktif'}`}
+                  title={`Kursor Kustom: ${customCursorEnabled ? 'Aktif' : 'Nonaktif'}`}
+                  className={`rounded-xl text-xs font-medium border transition-all ${
+                    sidebarExpanded
+                      ? 'w-full px-3 h-11 flex items-center justify-start gap-3 whitespace-nowrap overflow-hidden'
+                      : 'w-11 h-11 mx-auto p-0 flex items-center justify-center'
+                  } ${
+                    customCursorEnabled
+                      ? 'bg-emerald-500/12 night:bg-amber-500/18 dark:bg-emerald-500/18 text-emerald-800 night:text-amber-200 dark:text-emerald-200 border-emerald-400/45 night:border-amber-400/45 dark:border-emerald-400/45'
+                      : 'st-border st-surface-muted st-text-muted lg-nav-idle'
+                  }`}
+                >
+                  <span
+                    className={
+                      sidebarExpanded
+                        ? 'w-6 h-6 shrink-0 flex items-center justify-center'
+                        : 'flex items-center justify-center'
+                    }
+                  >
+                    <MousePointer2
+                      className={`w-5 h-5 shrink-0 ${
+                        customCursorEnabled
+                          ? 'text-emerald-600 night:text-amber-300 dark:text-emerald-300'
+                          : 'opacity-70'
+                      }`}
+                    />
+                  </span>
+                  {sidebarExpanded && (
+                    <span className="flex-1 flex items-center justify-between gap-2 min-w-0">
+                      <span className="truncate">Kursor Kustom</span>
+                      <span
+                        className={`text-[10px] font-bold tracking-wide px-1.5 py-0.5 rounded-md shrink-0 ${
+                          customCursorEnabled
+                            ? 'bg-emerald-500/20 text-emerald-700 night:bg-amber-400/20 night:text-amber-200 dark:bg-emerald-400/20 dark:text-emerald-200'
+                            : 'bg-slate-400/20 st-text-muted'
+                        }`}
+                      >
+                        {customCursorEnabled ? 'AKTIF' : 'NONAKTIF'}
+                      </span>
+                    </span>
+                  )}
+                </button>
+              )}
 
               <ThemeSwitcher
                 themeMode={themeMode}
@@ -2829,18 +2930,33 @@ export default function App() {
                 title={`Mode Layar: ${
                   viewportMode === 'desktop' ? 'Desktop' : 'Otomatis'
                 } — Klik untuk pratinjau Mobile View`}
-                className="flex items-center w-full h-11 px-1 rounded-xl text-xs font-medium border st-border st-surface-muted st-text-primary lg-nav-idle whitespace-nowrap overflow-hidden"
+                className={`rounded-xl text-xs font-medium border st-border st-surface-muted st-text-primary lg-nav-idle transition-all ${
+                  sidebarExpanded
+                    ? 'w-full px-3 h-11 flex items-center justify-start gap-3 whitespace-nowrap overflow-hidden'
+                    : 'w-11 h-11 mx-auto p-0 flex items-center justify-center'
+                }`}
               >
-                <span className="w-10 h-10 shrink-0 flex items-center justify-center">
+                <span
+                  className={
+                    sidebarExpanded
+                      ? 'w-6 h-6 shrink-0 flex items-center justify-center'
+                      : 'flex items-center justify-center'
+                  }
+                >
                   <Smartphone className="w-5 h-5 text-emerald-600 night:text-amber-400 dark:text-sky-300 shrink-0" />
                 </span>
                 {sidebarExpanded && (
-                  <span className="pr-2.5 truncate">Mobile View</span>
+                  <span className="truncate">Mobile View</span>
                 )}
               </button>
 
               {/* ROLE INDICATOR (OPERATOR VS ADMIN) */}
-              <div className="relative w-full" ref={roleMenuRef}>
+              <div
+                className={`relative w-full ${
+                  sidebarExpanded ? '' : 'flex justify-center'
+                }`}
+                ref={roleMenuRef}
+              >
                 <button
                   type="button"
                   onClick={() => setRoleMenuOpen((open) => !open)}
@@ -2851,13 +2967,23 @@ export default function App() {
                       ? `Mode: Admin (${googleUser?.email || OWNER_GOOGLE_EMAIL}) — Akses penuh aktif`
                       : 'Akses Operator — Siap membuat & mencatat Surat Tugas'
                   }
-                  className={`flex items-center w-full h-11 px-1 rounded-xl text-xs border transition-all whitespace-nowrap overflow-hidden ${
+                  className={`rounded-xl text-xs border transition-all ${
+                    sidebarExpanded
+                      ? 'w-full px-3 h-11 flex items-center justify-start gap-3 whitespace-nowrap overflow-hidden'
+                      : 'w-11 h-11 mx-auto p-0 flex items-center justify-center'
+                  } ${
                     isAdminMode
                       ? 'bg-amber-50/90 night:bg-amber-500/20 dark:bg-amber-500/20 text-amber-900 night:text-amber-200 dark:text-amber-200 border-amber-300/80 night:border-amber-400/50 dark:border-amber-400/45 font-semibold shadow-[0_4px_14px_-6px_rgba(245,158,11,0.45)]'
                       : 'bg-sky-50/85 night:bg-emerald-500/15 dark:bg-sky-500/15 text-sky-900 night:text-emerald-200 dark:text-sky-200 border-sky-200 night:border-emerald-400/35 dark:border-sky-400/35 font-medium'
                   }`}
                 >
-                  <span className="w-10 h-10 shrink-0 flex items-center justify-center">
+                  <span
+                    className={
+                      sidebarExpanded
+                        ? 'w-6 h-6 shrink-0 flex items-center justify-center'
+                        : 'flex items-center justify-center'
+                    }
+                  >
                     {isAdminMode ? (
                       <Crown className="w-5 h-5 text-amber-600 night:text-amber-300 dark:text-amber-300 shrink-0" />
                     ) : (
@@ -2865,7 +2991,7 @@ export default function App() {
                     )}
                   </span>
                   {sidebarExpanded && (
-                    <span className="pr-2.5 truncate">
+                    <span className="truncate">
                       {isAdminMode ? 'Mode: Admin' : 'Mode: Operator'}
                     </span>
                   )}
@@ -2879,13 +3005,23 @@ export default function App() {
                 onClick={() => setPowerModalOpen(true)}
                 title={isAdminMode ? 'Keluar & Tutup Sesi Admin' : 'Kembali ke Layar Siaga'}
                 aria-label="Power Off / Keluar"
-                className="lg-power-btn flex items-center w-full h-11 px-1 rounded-xl text-xs font-semibold whitespace-nowrap overflow-hidden"
+                className={`lg-power-btn rounded-xl text-xs font-semibold transition-all ${
+                  sidebarExpanded
+                    ? 'w-full px-3 h-11 flex items-center justify-start gap-3 whitespace-nowrap overflow-hidden'
+                    : 'w-11 h-11 mx-auto p-0 flex items-center justify-center'
+                }`}
               >
-                <span className="w-10 h-10 shrink-0 flex items-center justify-center">
+                <span
+                  className={
+                    sidebarExpanded
+                      ? 'w-6 h-6 shrink-0 flex items-center justify-center'
+                      : 'flex items-center justify-center'
+                  }
+                >
                   <Power className="w-5 h-5 shrink-0" />
                 </span>
                 {sidebarExpanded && (
-                  <span className="pr-2.5 truncate">Power Off</span>
+                  <span className="truncate">Power Off</span>
                 )}
               </button>
             </div>
@@ -3115,36 +3251,6 @@ export default function App() {
 
               <div className="flex items-center justify-end gap-2.5 shrink-0">
                 {renderSyncStatusPill()}
-                {hasFinePointer && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = !customCursorEnabled;
-                      setCustomCursorEnabled(next);
-                      writeCustomCursorEnabled(next);
-                      showToast(
-                        next
-                          ? 'Kursor kustom diaktifkan'
-                          : 'Kursor kustom dinonaktifkan (kursor bawaan aktif)'
-                      );
-                    }}
-                    aria-pressed={customCursorEnabled}
-                    title={`Kursor Kustom Laptop: ${customCursorEnabled ? 'AKTIF' : 'NONAKTIF'} — Klik untuk beralih`}
-                    className={`h-9 inline-flex items-center gap-1.5 px-3 text-[11px] font-semibold rounded-full border transition-all whitespace-nowrap shrink-0 ${
-                      customCursorEnabled
-                        ? 'bg-emerald-500/12 night:bg-amber-500/18 dark:bg-emerald-500/18 text-emerald-800 night:text-amber-200 dark:text-emerald-200 border-emerald-400/45 night:border-amber-400/45 dark:border-emerald-400/45'
-                        : 'st-surface-muted st-border st-text-muted hover:st-text-primary'
-                    }`}
-                  >
-                    <MousePointer2 className="w-3.5 h-3.5 shrink-0" />
-                    <span className="hidden xl:inline">
-                      Kursor Kustom: {customCursorEnabled ? 'AKTIF' : 'NONAKTIF'}
-                    </span>
-                    <span className="xl:hidden">
-                      {customCursorEnabled ? 'Kursor ON' : 'Kursor OFF'}
-                    </span>
-                  </button>
-                )}
                 <LiveWibClock />
                 <button
                   type="button"

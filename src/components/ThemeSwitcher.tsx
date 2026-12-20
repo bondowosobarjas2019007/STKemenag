@@ -97,9 +97,19 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
         onClick={() => onChange(THEME_OPTIONS[nextIdx].id)}
         title={`${currentOpt.title} (Klik untuk ganti tema)`}
         aria-label={`Ganti tema (saat ini ${currentOpt.label})`}
-        className="flex items-center w-full h-11 px-1 rounded-xl border st-border st-surface-muted st-text-primary lg-nav-idle overflow-hidden whitespace-nowrap"
+        className={`rounded-xl border st-border st-surface-muted st-text-primary lg-nav-idle transition-all ${
+          expanded
+            ? 'w-full px-3 h-11 flex items-center justify-start gap-3 whitespace-nowrap overflow-hidden'
+            : 'w-11 h-11 mx-auto p-0 flex items-center justify-center'
+        }`}
       >
-        <span className="w-10 h-10 shrink-0 flex items-center justify-center">
+        <span
+          className={
+            expanded
+              ? 'w-6 h-6 shrink-0 flex items-center justify-center'
+              : 'flex items-center justify-center'
+          }
+        >
           <CurrentIcon
             className={`w-5 h-5 shrink-0 ${
               themeMode === 'night'
@@ -111,7 +121,7 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
           />
         </span>
         {expanded && (
-          <span className="flex-1 flex items-center justify-between gap-2 pr-2.5 min-w-0">
+          <span className="flex-1 flex items-center justify-between gap-2 min-w-0">
             <span className="text-xs font-medium truncate">
               Tema: {currentOpt.label}
             </span>
