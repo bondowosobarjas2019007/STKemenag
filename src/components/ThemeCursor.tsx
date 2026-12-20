@@ -27,13 +27,6 @@ export function isFinePointerDevice(): boolean {
   return window.matchMedia('(pointer: fine)').matches;
 }
 
-interface ClickBurstItem {
-  id: number;
-  x: number;
-  y: number;
-  theme: ThemeMode;
-}
-
 interface ThemeCursorProps {
   themeMode: ThemeMode;
   enabled: boolean;
@@ -73,6 +66,8 @@ const CURSOR_THEME_STYLES: Record<
     ringShadow: string;
     glowBg: string;
     arrowFilter: string;
+    semburatWave: string;
+    semburatCore: string;
   }
 > = {
   // Light Mode: Zamrud Kemenag (#059669) + garis putih + aksen bintang emas (#D4AF37)
@@ -83,8 +78,12 @@ const CURSOR_THEME_STYLES: Record<
     glowBg:
       'radial-gradient(circle, rgba(212, 175, 55, 0.9) 0%, rgba(5, 150, 105, 0.55) 50%, transparent 100%)',
     arrowFilter: 'drop-shadow(0 2px 4px rgba(6, 78, 59, 0.36))',
+    semburatWave:
+      'radial-gradient(circle, rgba(255, 255, 255, 0.72) 0%, rgba(52, 211, 153, 0.5) 36%, rgba(5, 150, 105, 0.38) 65%, rgba(212, 175, 55, 0.16) 86%, transparent 100%)',
+    semburatCore:
+      'radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(212, 175, 55, 0.55) 45%, transparent 100%)',
   },
-  // Night / Warm Amber Mode: gradasi oranye-emas (#F59E0B / #D97706) + tepi terang
+  // Night / Warm Amber Mode: gradasi oranye-emas (#F59E0B -> #EA580C) + tepi terang
   night: {
     ringColor: 'rgba(245, 158, 11, 0.9)',
     ringShadow:
@@ -92,6 +91,10 @@ const CURSOR_THEME_STYLES: Record<
     glowBg:
       'radial-gradient(circle, rgba(254, 243, 199, 0.95) 0%, rgba(245, 158, 11, 0.6) 52%, transparent 100%)',
     arrowFilter: 'drop-shadow(0 2px 6px rgba(245, 158, 11, 0.5))',
+    semburatWave:
+      'radial-gradient(circle, rgba(255, 251, 235, 0.75) 0%, rgba(251, 191, 36, 0.52) 38%, rgba(234, 88, 12, 0.34) 70%, transparent 100%)',
+    semburatCore:
+      'radial-gradient(circle, rgba(255, 251, 235, 0.95) 0%, rgba(245, 158, 11, 0.62) 48%, transparent 100%)',
   },
   // Dark Mode: Hijau Zamrud / Forest Green (#34D399 / #10B981) + aksen emas (#FBBF24)
   dark: {
@@ -102,6 +105,10 @@ const CURSOR_THEME_STYLES: Record<
       'radial-gradient(circle, rgba(251, 191, 36, 0.92) 0%, rgba(52, 211, 153, 0.62) 52%, transparent 100%)',
     arrowFilter:
       'drop-shadow(0 0 8px rgba(52, 211, 153, 0.62)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45))',
+    semburatWave:
+      'radial-gradient(circle, rgba(236, 253, 245, 0.72) 0%, rgba(52, 211, 153, 0.52) 36%, rgba(16, 185, 129, 0.34) 68%, rgba(251, 191, 36, 0.16) 86%, transparent 100%)',
+    semburatCore:
+      'radial-gradient(circle, rgba(254, 249, 195, 0.92) 0%, rgba(52, 211, 153, 0.62) 48%, transparent 100%)',
   },
 };
 
@@ -112,17 +119,16 @@ export const ThemeCursor: React.FC<ThemeCursorProps> = ({
   const [isFinePointer, setIsFinePointer] = useState<boolean>(() =>
     isFinePointerDevice()
   );
-  const [bursts, setBursts] = useState<ClickBurstItem[]>([]);
 
+  const burstLayerRef = useRef<HTMLDivElement | null>(null);
   const pointerRef = useRef<HTMLDivElement | null>(null);
   const arrowInnerRef = useRef<HTMLDivElement | null>(null);
   const coordsRef = useRef<{ x: number; y: number }>({ x: -120, y: -120 });
   const visibleRef = useRef<boolean>(false);
   const editableRef = useRef<boolean>(false);
   const rafRef = useRef<number>(0);
-  const burstSeqRef = useRef<number>(0);
   const themeRef = useRef<ThemeMode>(themeMode);
-  const timersRef = useRef<number[]>([]);
+  const timersRef = useRef<Set<number>>(new Set());
   themeRef.current = themeMode;
 
   // Listen to pointer media query changes (laptop vs touch/tablet)
@@ -212,19 +218,99 @@ export const ThemeCursor: React.FC<ThemeCursorProps> = ({
 
       arrowInnerRef.current?.classList.add('is-pressed');
 
-      const id = ++burstSeqRef.current;
-      const nextBurst: ClickBurstItem = {
-        id,
-        x: e.clientX,
-        y: e.clientY,
-        theme: themeRef.current,
-      };
-      setBursts((prev) => [...prev.slice(-6), nextBurst]);
+      // Spawn lightweight ephemeral DOM burst nodes — ZERO React re-renders on click
+      const layer = burstLayerRef.current;
+      if (layer) {
+        const bStyle = CURSOR_THEME_STYLES[themeRef.current];
+        const ringEl = document.createElement('span');
+        ringEl.className = 'theme-cursor-burst';
+        ringEl.style.left = `${e.clientX}px`;
+        ringEl.style.top = `${e.clientY}px`;
+        ringEl.style.borderColor = bStyle.ringColor;
+        ringEl.style.boxShadow = bStyle.ringShadow;
 
-      const tid = window.setTimeout(() => {
-        setBursts((prev) => prev.filter((item) => item.id !== id));
-      }, 600);
-      timersRef.current.push(tid);
+        const glowEl = document.createElement('span');
+        glowEl.className = 'theme-cursor-tip-glow';
+        glowEl.style.left = `${e.clientX}px`;
+        glowEl.style.top = `${e.clientY}px`;
+        glowEl.style.background = bStyle.glowBg;
+
+        layer.appendChild(ringEl);
+        layer.appendChild(glowEl);
+
+        const cleanupNode = (node: HTMLElement) => {
+          if (node.parentNode) node.parentNode.removeChild(node);
+        };
+
+        ringEl.addEventListener('animationend', () => cleanupNode(ringEl), {
+          once: true,
+        });
+        glowEl.addEventListener('animationend', () => cleanupNode(glowEl), {
+          once: true,
+        });
+
+        // Radial "semburat" clipped precisely to clicked button shape from exact pointer point
+        let btnClipEl: HTMLDivElement | null = null;
+        if (e.target instanceof Element) {
+          const btn = e.target.closest('button, [role="button"], a[href]');
+          if (
+            btn instanceof HTMLElement &&
+            !(btn as HTMLButtonElement).disabled &&
+            btn.getAttribute('aria-disabled') !== 'true'
+          ) {
+            const rect = btn.getBoundingClientRect();
+            if (rect.width > 0 && rect.height > 0) {
+              const localX = e.clientX - rect.left;
+              const localY = e.clientY - rect.top;
+              const maxDx = Math.max(localX, rect.width - localX);
+              const maxDy = Math.max(localY, rect.height - localY);
+              const diameter = Math.ceil(Math.hypot(maxDx, maxDy) * 2);
+
+              btnClipEl = document.createElement('div');
+              btnClipEl.className = 'theme-btn-semburat-clip';
+              btnClipEl.style.left = `${rect.left}px`;
+              btnClipEl.style.top = `${rect.top}px`;
+              btnClipEl.style.width = `${rect.width}px`;
+              btnClipEl.style.height = `${rect.height}px`;
+              btnClipEl.style.borderRadius =
+                window.getComputedStyle(btn).borderRadius || '0px';
+
+              const waveEl = document.createElement('span');
+              waveEl.className = 'theme-btn-semburat-wave';
+              waveEl.style.left = `${localX}px`;
+              waveEl.style.top = `${localY}px`;
+              waveEl.style.width = `${diameter}px`;
+              waveEl.style.height = `${diameter}px`;
+              waveEl.style.background = bStyle.semburatWave;
+
+              const coreEl = document.createElement('span');
+              coreEl.className = 'theme-btn-semburat-core';
+              coreEl.style.left = `${localX}px`;
+              coreEl.style.top = `${localY}px`;
+              coreEl.style.background = bStyle.semburatCore;
+
+              btnClipEl.appendChild(waveEl);
+              btnClipEl.appendChild(coreEl);
+              layer.appendChild(btnClipEl);
+
+              const clipRef = btnClipEl;
+              waveEl.addEventListener(
+                'animationend',
+                () => cleanupNode(clipRef),
+                { once: true }
+              );
+            }
+          }
+        }
+
+        const tid = window.setTimeout(() => {
+          cleanupNode(ringEl);
+          cleanupNode(glowEl);
+          if (btnClipEl) cleanupNode(btnClipEl);
+          timersRef.current.delete(tid);
+        }, 650);
+        timersRef.current.add(tid);
+      }
     };
 
     const handleMouseUp = () => {
@@ -250,7 +336,10 @@ export const ThemeCursor: React.FC<ThemeCursorProps> = ({
         rafRef.current = 0;
       }
       timersRef.current.forEach((id) => window.clearTimeout(id));
-      timersRef.current = [];
+      timersRef.current.clear();
+      if (burstLayerRef.current) {
+        burstLayerRef.current.innerHTML = '';
+      }
     };
   }, [isActive]);
 
@@ -260,31 +349,8 @@ export const ThemeCursor: React.FC<ThemeCursorProps> = ({
 
   return (
     <div className="theme-cursor-layer no-print" aria-hidden="true">
-      {/* Click-only glowing ring bursts & tip glow pulse (NO default ring on hover/move) */}
-      {bursts.map((burst) => {
-        const bStyle = CURSOR_THEME_STYLES[burst.theme];
-        return (
-          <React.Fragment key={burst.id}>
-            <span
-              className="theme-cursor-burst"
-              style={{
-                left: `${burst.x}px`,
-                top: `${burst.y}px`,
-                borderColor: bStyle.ringColor,
-                boxShadow: bStyle.ringShadow,
-              }}
-            />
-            <span
-              className="theme-cursor-tip-glow"
-              style={{
-                left: `${burst.x}px`,
-                top: `${burst.y}px`,
-                background: bStyle.glowBg,
-              }}
-            />
-          </React.Fragment>
-        );
-      })}
+      {/* Imperative click-only glowing ring burst container (ZERO React re-render) */}
+      <div ref={burstLayerRef} className="pointer-events-none" />
 
       {/* Pure inline SVG arrow pointer — zero halo/ring while idle or hovering */}
       <div
@@ -314,7 +380,7 @@ export const ThemeCursor: React.FC<ThemeCursorProps> = ({
                 gradientUnits="userSpaceOnUse"
               >
                 <stop offset="0%" stopColor="#F59E0B" />
-                <stop offset="100%" stopColor="#D97706" />
+                <stop offset="100%" stopColor="#EA580C" />
               </linearGradient>
               <linearGradient
                 id="stkemenag-cursor-dark-emerald"

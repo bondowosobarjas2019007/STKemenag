@@ -2807,10 +2807,30 @@ export default function App() {
               {/* Primary Navigation */}
               <nav
                 aria-label="Menu utama"
-                className={`mt-4 w-full flex flex-col gap-2 ${
+                className={`relative mt-4 w-full flex flex-col gap-2 ${
                   sidebarExpanded ? 'items-stretch' : 'items-center'
                 }`}
               >
+                {/* Sliding Active Pill Indicator (GPU-accelerated vertical glide) */}
+                {(() => {
+                  const activeIdx = Math.max(
+                    0,
+                    navItems.findIndex((item) => item.id === activeTab)
+                  );
+                  return (
+                    <span
+                      aria-hidden="true"
+                      className={`lg-sidebar-sliding-pill ${
+                        sidebarExpanded
+                          ? 'left-0 w-full ml-0'
+                          : 'left-1/2 w-11 -ml-[22px]'
+                      }`}
+                      style={{
+                        transform: `translate3d(0, ${activeIdx * 52}px, 0)`,
+                      }}
+                    />
+                  );
+                })()}
                 {navItems.map(({ id, label, meta, Icon }) => {
                   const isActive = activeTab === id;
                   return (
@@ -2820,11 +2840,11 @@ export default function App() {
                       onClick={() => setActiveTab(id)}
                       title={meta ? `${label} (${meta})` : label}
                       aria-current={isActive ? 'page' : undefined}
-                      className={`group rounded-xl text-xs font-semibold transition-all ${
+                      className={`group relative z-10 rounded-xl text-xs font-semibold ${
                         sidebarExpanded
                           ? 'w-full px-3 h-11 flex items-center justify-start gap-3 whitespace-nowrap overflow-hidden'
                           : 'w-11 h-11 mx-auto p-0 flex items-center justify-center'
-                      } ${isActive ? 'lg-nav-active' : 'lg-nav-idle'}`}
+                      } ${isActive ? 'lg-nav-item-active' : 'lg-nav-item-idle'}`}
                     >
                       <span
                         className={
@@ -2841,7 +2861,7 @@ export default function App() {
                           {meta && (
                             <span
                               className={`text-[10.5px] font-mono-tabular font-semibold shrink-0 ${
-                                isActive ? 'opacity-90' : 'st-text-muted'
+                                isActive ? 'text-white/95' : 'st-text-muted'
                               }`}
                             >
                               {meta}
@@ -3291,7 +3311,7 @@ export default function App() {
 
       {/* MAIN CONTENT */}
       {activeTab === 'pegawai' && (
-        <main className={`flex-1 no-print ${!isMobileLayout ? 'lg-glass-card rounded-3xl overflow-hidden' : 'mx-2 mt-2 mb-4 lg-glass-card rounded-3xl overflow-hidden'}`}>
+        <main className={`flex-1 no-print st-tab-enter ${!isMobileLayout ? 'lg-glass-card rounded-3xl overflow-hidden' : 'mx-2 mt-2 mb-4 lg-glass-card rounded-3xl overflow-hidden'}`}>
           <PegawaiManager
             directory={directory}
             onAddPegawai={(peg) => {
@@ -3361,7 +3381,7 @@ export default function App() {
       )}
 
       {activeTab === 'sheets' && (
-        <main className={`flex-1 no-print ${!isMobileLayout ? 'lg-glass-card rounded-3xl overflow-hidden' : 'mx-2 mt-2 mb-4 lg-glass-card rounded-3xl overflow-hidden'}`}>
+        <main className={`flex-1 no-print st-tab-enter ${!isMobileLayout ? 'lg-glass-card rounded-3xl overflow-hidden' : 'mx-2 mt-2 mb-4 lg-glass-card rounded-3xl overflow-hidden'}`}>
           <TrackingSheetsManager
             googleUser={googleUser}
             needsAuth={needsAuth}
@@ -3430,7 +3450,7 @@ export default function App() {
       )}
 
       {activeTab === 'arsip' && (
-        <main className={`flex-1 no-print ${!isMobileLayout ? 'lg-glass-card rounded-3xl overflow-hidden' : 'mx-2 mt-2 mb-4 lg-glass-card rounded-3xl overflow-hidden'}`}>
+        <main className={`flex-1 no-print st-tab-enter ${!isMobileLayout ? 'lg-glass-card rounded-3xl overflow-hidden' : 'mx-2 mt-2 mb-4 lg-glass-card rounded-3xl overflow-hidden'}`}>
           <ArsipManager
             arsipList={arsipList}
             onLoadArsip={(item) => {
@@ -3458,7 +3478,7 @@ export default function App() {
           !isMobileLayout
             ? 'lg:grid lg:grid-cols-[460px_1fr] xl:grid-cols-[495px_1fr] gap-3.5 print:block print:gap-0'
             : 'mt-2'
-        } ${activeTab !== 'editor' ? 'hidden print:block' : ''}`}
+        } ${activeTab !== 'editor' ? 'hidden print:block' : 'st-tab-enter'}`}
       >
         {/* LEFT PANE: FORM STUDIO (Floating Glass Card) */}
         <section
@@ -3511,28 +3531,47 @@ export default function App() {
                   Buat Surat Baru (Kosongkan Form)
                 </button>
               </div>
-              <div className="grid grid-cols-3 gap-1 p-1 st-surface-muted rounded-lg border">
-                {(
-                  [
-                    ['sendiri', 'Sendiri (1)'],
-                    ['tiga_orang', '2-3 Orang'],
-                    ['terlampir', '> 3 Terlampir'],
-                  ] as const
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => handleKriteriaChange(key)}
-                    className={`min-h-[40px] py-2 px-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                      surat.kriteria === key
-                        ? 'st-surface text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 shadow-xs'
-                        : 'st-text-secondary hover:text-slate-900 night:hover:text-amber-50 dark:hover:text-slate-100'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+              {(() => {
+                const kriteriaOptions = [
+                  ['sendiri', 'Sendiri (1)'],
+                  ['tiga_orang', '2-3 Orang'],
+                  ['terlampir', '> 3 Terlampir'],
+                ] as const;
+                const activeKriteriaIdx = Math.max(
+                  0,
+                  kriteriaOptions.findIndex(([k]) => k === surat.kriteria)
+                );
+                return (
+                  <div className="st-kriteria-group relative grid grid-cols-3 p-1 rounded-xl">
+                    <div className="pointer-events-none absolute inset-1" aria-hidden="true">
+                      <span
+                        className="st-kriteria-pill block h-full w-1/3 rounded-lg"
+                        style={{
+                          transform: `translate3d(${activeKriteriaIdx * 100}%, 0, 0)`,
+                        }}
+                      />
+                    </div>
+                    {kriteriaOptions.map(([key, label]) => {
+                      const isActive = surat.kriteria === key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          aria-pressed={isActive}
+                          onClick={() => handleKriteriaChange(key)}
+                          className={`relative z-10 min-h-[40px] py-2 px-2 text-xs rounded-lg transition-colors duration-200 whitespace-nowrap shrink-0 ${
+                            isActive
+                              ? 'text-white font-semibold'
+                              : 'font-medium text-slate-600 hover:text-emerald-800 night:text-amber-100/80 night:hover:text-amber-50 dark:text-emerald-100/80 dark:hover:text-white'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
               <p className="text-xs st-text-muted mt-2">
                 {surat.kriteria === 'sendiri' &&
                   'Format 1 pegawai langsung di halaman utama tanpa nomor urut.'}
