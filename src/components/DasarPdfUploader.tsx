@@ -803,7 +803,7 @@ export const DasarPdfUploader: React.FC<DasarPdfUploaderProps> = ({
               setActiveFileName(null);
               setErrorMessage(null);
             }}
-            className="text-xs st-text-muted hover:text-slate-700 night:hover:text-[#3b3228] dark:hover:text-slate-200 inline-flex items-center gap-1"
+            className="text-xs st-text-muted hover:text-slate-700 night:hover:text-amber-50 dark:hover:text-slate-200 inline-flex items-center gap-1"
           >
             <X className="w-3 h-3" />
             Tutup info
@@ -834,13 +834,13 @@ export const DasarPdfUploader: React.FC<DasarPdfUploaderProps> = ({
           }}
           className={`border border-dashed rounded-lg p-3.5 transition-colors ${
             isDragging
-              ? 'border-[#0B5D3B] bg-emerald-50/70 night:bg-emerald-900/10 dark:bg-emerald-950/35'
-              : 'border-slate-300 night:border-[#d3c096] dark:border-slate-700 st-surface-muted hover:border-slate-400 night:hover:border-[#b79f72] dark:hover:border-slate-500'
+              ? 'border-[#0B5D3B] bg-emerald-50/70 night:bg-emerald-500/12 dark:bg-emerald-950/35'
+              : 'border-slate-300 night:border-amber-500/30 dark:border-slate-700 st-surface-muted hover:border-slate-400 night:hover:border-amber-400/50 dark:hover:border-slate-500'
           }`}
         >
           {isInspecting || isLoading ? (
             <div className="flex items-center gap-3 py-1">
-              <Loader2 className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-400 animate-spin shrink-0" />
+              <Loader2 className="w-4 h-4 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 animate-spin shrink-0" />
               <div className="min-w-0">
                 <div className="text-xs font-semibold st-text-primary truncate">
                   {isInspecting
@@ -884,16 +884,16 @@ export const DasarPdfUploader: React.FC<DasarPdfUploaderProps> = ({
       )}
 
       {pendingPdf && !isLoading && (
-        <div className="border border-emerald-300 night:border-emerald-700/40 dark:border-emerald-800/70 bg-emerald-50/40 night:bg-[#f5ecd5] dark:bg-emerald-950/25 rounded-lg p-3.5 space-y-3">
+        <div className="border border-emerald-300 night:border-emerald-400/35 dark:border-emerald-800/70 bg-emerald-50/40 night:bg-[#322013]/75 dark:bg-emerald-950/25 rounded-lg p-3.5 space-y-3">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-start gap-2 min-w-0">
-              <FileText className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-400 shrink-0 mt-0.5" />
+              <FileText className="w-4 h-4 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <div className="text-xs font-semibold st-text-primary truncate">
                   {pendingPdf.fileName}
                 </div>
                 <div className="text-[11px] st-text-secondary mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <span className="font-semibold text-[#0B5D3B] dark:text-emerald-400">
+                  <span className="font-semibold text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400">
                     Total {pendingPdf.totalPages} halaman
                   </span>
                   <span>·</span>
@@ -909,7 +909,7 @@ export const DasarPdfUploader: React.FC<DasarPdfUploaderProps> = ({
                 setPendingPdf(null);
                 setErrorMessage(null);
               }}
-              className="st-text-muted hover:text-slate-700 night:hover:text-[#3b3228] dark:hover:text-slate-200 p-1 rounded-md"
+              className="st-text-muted hover:text-slate-700 night:hover:text-amber-50 dark:hover:text-slate-200 p-1 rounded-md"
               title="Batalkan pilihan file"
             >
               <X className="w-4 h-4" />
@@ -927,7 +927,7 @@ export const DasarPdfUploader: React.FC<DasarPdfUploaderProps> = ({
               className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md border transition-colors ${
                 pendingPdf.selectionMode === 'subset'
                   ? 'bg-[#0B5D3B] text-white border-[#0B5D3B]'
-                  : 'st-surface st-text-secondary border-slate-300 night:border-[#d3c096] dark:border-slate-600 hover:bg-slate-50 night:hover:bg-[#efe3c4] dark:hover:bg-slate-800'
+                  : 'st-surface st-text-secondary border-slate-300 night:border-amber-500/30 dark:border-slate-600 hover:bg-slate-50 night:hover:bg-amber-500/18 dark:hover:bg-slate-800'
               }`}
             >
               <Scissors className="w-3.5 h-3.5" />
@@ -939,7 +939,7 @@ export const DasarPdfUploader: React.FC<DasarPdfUploaderProps> = ({
               className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md border transition-colors ${
                 pendingPdf.selectionMode === 'all'
                   ? 'bg-[#0B5D3B] text-white border-[#0B5D3B]'
-                  : 'st-surface st-text-secondary border-slate-300 night:border-[#d3c096] dark:border-slate-600 hover:bg-slate-50 night:hover:bg-[#efe3c4] dark:hover:bg-slate-800'
+                  : 'st-surface st-text-secondary border-slate-300 night:border-amber-500/30 dark:border-slate-600 hover:bg-slate-50 night:hover:bg-amber-500/18 dark:hover:bg-slate-800'
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
@@ -981,7 +981,7 @@ export const DasarPdfUploader: React.FC<DasarPdfUploaderProps> = ({
                 <strong className="st-text-primary">daftar nama pegawai</strong>:
               </span>
               {isRenderingThumbnails && (
-                <span className="inline-flex items-center gap-1 text-[#0B5D3B] dark:text-emerald-400 font-medium shrink-0">
+                <span className="inline-flex items-center gap-1 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 font-medium shrink-0">
                   <Loader2 className="w-3 h-3 animate-spin" />
                   Memuat pratinjau...
                 </span>
@@ -1004,11 +1004,11 @@ export const DasarPdfUploader: React.FC<DasarPdfUploaderProps> = ({
                     key={pageNum}
                     className={`group flex flex-col rounded-md border-2 overflow-hidden cursor-pointer select-none transition-all ${
                       checked
-                        ? 'border-[#0B5D3B] bg-emerald-50/70 night:bg-emerald-900/15 dark:bg-emerald-950/40 shadow-sm'
-                        : 'border-slate-200 night:border-[#e4d5b3] dark:border-slate-700 st-surface-muted hover:border-slate-300 dark:hover:border-slate-500'
+                        ? 'border-[#0B5D3B] bg-emerald-50/70 night:bg-emerald-500/16 dark:bg-emerald-950/40 shadow-sm'
+                        : 'border-slate-200 night:border-amber-500/20 dark:border-slate-700 st-surface-muted hover:border-slate-300 dark:hover:border-slate-500'
                     }`}
                   >
-                    <div className="relative aspect-[3/4] w-full bg-slate-100 night:bg-[#efe3c4] dark:bg-slate-800 border-b st-border flex items-center justify-center overflow-hidden">
+                    <div className="relative aspect-[3/4] w-full bg-slate-100 night:bg-[#3a2414]/80 dark:bg-slate-800 border-b st-border flex items-center justify-center overflow-hidden">
                       {thumbUrl ? (
                         <img
                           src={thumbUrl}
@@ -1020,7 +1020,7 @@ export const DasarPdfUploader: React.FC<DasarPdfUploaderProps> = ({
                         <div className="flex flex-col items-center justify-center gap-1 px-2 text-center st-text-muted">
                           {isPendingThumb ? (
                             <>
-                              <Loader2 className="w-4 h-4 animate-spin text-[#0B5D3B] dark:text-emerald-400" />
+                              <Loader2 className="w-4 h-4 animate-spin text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400" />
                               <span className="text-[10px]">Memuat...</span>
                             </>
                           ) : (
@@ -1078,7 +1078,7 @@ export const DasarPdfUploader: React.FC<DasarPdfUploaderProps> = ({
                   type="button"
                   disabled={isRenderingThumbnails}
                   onClick={handleLoadMoreThumbnails}
-                  className="min-h-[44px] px-3.5 py-2 text-xs font-medium text-[#0B5D3B] dark:text-emerald-400 st-surface border border-emerald-300 dark:border-emerald-700 rounded-md hover:bg-emerald-50 dark:hover:bg-emerald-950/40 disabled:opacity-50"
+                  className="min-h-[44px] px-3.5 py-2 text-xs font-medium text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 st-surface border border-emerald-300 dark:border-emerald-700 rounded-md hover:bg-emerald-50 dark:hover:bg-emerald-950/40 disabled:opacity-50"
                 >
                   Muat Pratinjau Halaman {renderedUpTo + 1}–
                   {Math.min(pendingPdf.totalPages, renderedUpTo + 20)}
@@ -1088,14 +1088,14 @@ export const DasarPdfUploader: React.FC<DasarPdfUploaderProps> = ({
           </div>
 
           <div
-            className={`flex flex-col justify-between gap-2.5 pt-2 border-t border-emerald-200/70 night:border-[#d3c096] dark:border-emerald-800/60 ${
+            className={`flex flex-col justify-between gap-2.5 pt-2 border-t border-emerald-200/70 night:border-amber-500/30 dark:border-emerald-800/60 ${
               isMobileLayout ? '' : 'sm:flex-row sm:items-center'
             }`}
           >
             <div className="text-[11px] st-text-secondary font-medium">
               {pendingPdf.selectedPages.length > 0 ? (
                 <span>
-                  <span className="font-mono-tabular font-semibold text-[#0B5D3B] dark:text-emerald-400">
+                  <span className="font-mono-tabular font-semibold text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400">
                     {pendingPdf.selectedPages.length}
                   </span>{' '}
                   dari {pendingPdf.totalPages} halaman dipilih
@@ -1124,7 +1124,7 @@ export const DasarPdfUploader: React.FC<DasarPdfUploaderProps> = ({
                   setPendingPdf(null);
                   setErrorMessage(null);
                 }}
-                className="min-h-[44px] inline-flex items-center justify-center px-3 py-2 text-xs font-medium st-text-secondary st-surface border border-slate-300 night:border-[#d3c096] dark:border-slate-600 rounded-md hover:bg-slate-50 night:hover:bg-[#efe3c4] dark:hover:bg-slate-800 disabled:opacity-50"
+                className="min-h-[44px] inline-flex items-center justify-center px-3 py-2 text-xs font-medium st-text-secondary st-surface border border-slate-300 night:border-amber-500/30 dark:border-slate-600 rounded-md hover:bg-slate-50 night:hover:bg-amber-500/18 dark:hover:bg-slate-800 disabled:opacity-50"
               >
                 Batal
               </button>
@@ -1150,8 +1150,8 @@ export const DasarPdfUploader: React.FC<DasarPdfUploaderProps> = ({
       )}
 
       {pendingPdf && isLoading && (
-        <div className="border border-emerald-200 night:border-emerald-700/40 dark:border-emerald-800/70 bg-emerald-50/50 night:bg-[#f5ecd5] dark:bg-emerald-950/30 rounded-lg p-3.5 flex items-center gap-3">
-          <Loader2 className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-400 animate-spin shrink-0" />
+        <div className="border border-emerald-200 night:border-emerald-400/35 dark:border-emerald-800/70 bg-emerald-50/50 night:bg-[#322013]/75 dark:bg-emerald-950/30 rounded-lg p-3.5 flex items-center gap-3">
+          <Loader2 className="w-4 h-4 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 animate-spin shrink-0" />
           <div className="min-w-0">
             <div className="text-xs font-semibold st-text-primary truncate">
               Memproses {activeFileName}...
@@ -1164,19 +1164,19 @@ export const DasarPdfUploader: React.FC<DasarPdfUploaderProps> = ({
       )}
 
       {securityLock && (
-        <div className="p-3 bg-amber-50 night:bg-[#f5ecd5] dark:bg-amber-950/35 border border-amber-300 night:border-amber-600/40 dark:border-amber-700/60 rounded-lg text-xs text-amber-950 dark:text-amber-100 space-y-2.5">
+        <div className="p-3 bg-amber-50 night:bg-[#322013]/75 dark:bg-amber-950/35 border border-amber-300 night:border-amber-400/40 dark:border-amber-700/60 rounded-lg text-xs text-amber-950 night:text-amber-100 dark:text-amber-100 space-y-2.5">
           <div className="flex items-start gap-2">
             <ShieldAlert className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-amber-950 night:text-[#3b3228] dark:text-amber-100">
+                <span className="font-semibold text-amber-950 night:text-amber-50 dark:text-amber-100">
                   Sistem Terkunci Sementara (Auto-Cooldown 10 Menit)
                 </span>
-                <span className="px-2 py-0.5 st-surface border border-amber-300 dark:border-amber-700/70 rounded-md font-mono-tabular text-[11px] font-semibold text-amber-900 night:text-[#3b3228] dark:text-amber-200">
+                <span className="px-2 py-0.5 st-surface border border-amber-300 dark:border-amber-700/70 rounded-md font-mono-tabular text-[11px] font-semibold text-amber-900 night:text-amber-50 dark:text-amber-200">
                   Sisa waktu: {formatCooldownTimer(lockRemainingSeconds)}
                 </span>
               </div>
-              <p className="text-[11px] text-amber-900 night:text-[#4e4234] dark:text-amber-200/90 leading-relaxed">
+              <p className="text-[11px] text-amber-900 night:text-amber-100/90 dark:text-amber-200/90 leading-relaxed">
                 {securityLock.reason}
               </p>
             </div>
@@ -1185,14 +1185,14 @@ export const DasarPdfUploader: React.FC<DasarPdfUploaderProps> = ({
           <div className="pt-2 border-t border-amber-200/80 dark:border-amber-800/60">
             {!isAdminMode ? (
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] text-amber-900 night:text-[#4e4234] dark:text-amber-200/90">
+                <span className="text-[11px] text-amber-900 night:text-amber-100/90 dark:text-amber-200/90">
                   Sistem dikunci sementara. Masuk sebagai Admin untuk membuka kunci.
                 </span>
                 {onRequestAdminSignIn && (
                   <button
                     type="button"
                     onClick={onRequestAdminSignIn}
-                    className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-950 night:text-[#3b3228] dark:text-amber-100 st-surface border border-amber-300 dark:border-amber-700 rounded-md hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors shrink-0"
+                    className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-950 night:text-amber-50 dark:text-amber-100 st-surface border border-amber-300 dark:border-amber-700 rounded-md hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors shrink-0"
                   >
                     <Lock className="w-3.5 h-3.5" />
                     Masuk Admin (Google)
@@ -1207,7 +1207,7 @@ export const DasarPdfUploader: React.FC<DasarPdfUploaderProps> = ({
                     setShowAdminUnlockForm(true);
                     setAdminUnlockError(null);
                   }}
-                  className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-900 night:text-[#3b3228] dark:text-amber-200 st-surface border border-amber-300 dark:border-amber-700 rounded-md hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-900 night:text-amber-50 dark:text-amber-200 st-surface border border-amber-300 dark:border-amber-700 rounded-md hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
                 >
                   <Lock className="w-3.5 h-3.5" />
                   Saya Admin — Buka Kunci Sekarang
@@ -1257,14 +1257,14 @@ export const DasarPdfUploader: React.FC<DasarPdfUploaderProps> = ({
                         setAdminUnlockError(null);
                         setAdminKeyInput('');
                       }}
-                      className="min-h-[44px] px-3 py-2 text-xs font-medium text-amber-900 night:text-[#3b3228] dark:text-amber-200 st-surface border border-amber-300 dark:border-amber-700 rounded-md hover:bg-amber-100 dark:hover:bg-amber-900/40 disabled:opacity-50"
+                      className="min-h-[44px] px-3 py-2 text-xs font-medium text-amber-900 night:text-amber-50 dark:text-amber-200 st-surface border border-amber-300 dark:border-amber-700 rounded-md hover:bg-amber-100 dark:hover:bg-amber-900/40 disabled:opacity-50"
                     >
                       Batal
                     </button>
                   </div>
                 </div>
                 {adminUnlockError && (
-                  <p className="text-[11px] font-medium text-red-700 dark:text-red-300">
+                  <p className="text-[11px] font-medium text-red-700 night:text-red-300 dark:text-red-300">
                     {adminUnlockError}
                   </p>
                 )}
@@ -1275,23 +1275,23 @@ export const DasarPdfUploader: React.FC<DasarPdfUploaderProps> = ({
       )}
 
       {adminUnlockNotice && (
-        <div className="flex items-center gap-2 p-2.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-lg text-xs text-[#0B5D3B] dark:text-emerald-300 font-medium">
+        <div className="flex items-center gap-2 p-2.5 bg-emerald-50 night:bg-emerald-500/16 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-lg text-xs text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-300 font-medium">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{adminUnlockNotice}</span>
         </div>
       )}
 
       {errorMessage && (
-        <div className="flex items-start gap-2 p-2.5 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/70 rounded-lg text-xs text-red-800 dark:text-red-200">
+        <div className="flex items-start gap-2 p-2.5 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/70 rounded-lg text-xs text-red-800 night:text-red-200 dark:text-red-200">
           <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
           <span>{errorMessage}</span>
         </div>
       )}
 
       {lastSummary && !isLoading && (
-        <div className="p-3 bg-emerald-50/70 night:bg-[#f5ecd5] dark:bg-emerald-950/30 border border-emerald-200 night:border-emerald-700/40 dark:border-emerald-800/70 rounded-lg space-y-2">
+        <div className="p-3 bg-emerald-50/70 night:bg-[#322013]/75 dark:bg-emerald-950/30 border border-emerald-200 night:border-emerald-400/35 dark:border-emerald-800/70 rounded-lg space-y-2">
           <div className="flex items-start gap-2">
-            <CheckCircle2 className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-400 shrink-0 mt-0.5" />
+            <CheckCircle2 className="w-4 h-4 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 shrink-0 mt-0.5" />
             <div className="min-w-0 flex-1">
               <div className="text-xs font-semibold st-text-primary truncate">
                 {lastSummary.fileName} ·{' '}
@@ -1303,21 +1303,21 @@ export const DasarPdfUploader: React.FC<DasarPdfUploaderProps> = ({
               </div>
               <div className="mt-1 inline-flex flex-wrap items-center gap-1.5 px-2 py-0.5 st-surface border border-emerald-200 dark:border-emerald-800 rounded-md text-[11px] font-mono-tabular st-text-secondary">
                 {lastSummary.fromCache ? (
-                  <span className="inline-flex items-center gap-1 text-[#0B5D3B] dark:text-emerald-400 font-semibold">
+                  <span className="inline-flex items-center gap-1 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 font-semibold">
                     <Database className="w-3 h-3" />
                     Cache SHA-256 (0 token)
                   </span>
                 ) : lastSummary.extractionSource === 'text' ? (
                   <span>
                     {formatFileSize(lastSummary.originalBytes)} →{' '}
-                    <strong className="text-[#0B5D3B] dark:text-emerald-400">
+                    <strong className="text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400">
                       Teks Digital ({formatFileSize(lastSummary.finalBytes)})
                     </strong>
                   </span>
                 ) : (
                   <span>
                     {formatFileSize(lastSummary.originalBytes)} →{' '}
-                    <strong className="text-[#0B5D3B] dark:text-emerald-400">
+                    <strong className="text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400">
                       {formatFileSize(lastSummary.finalBytes)}
                     </strong>
                   </span>
@@ -1336,7 +1336,7 @@ export const DasarPdfUploader: React.FC<DasarPdfUploaderProps> = ({
                   </>
                 )}
               </div>
-              <div className="text-[11px] font-medium text-[#0B5D3B] dark:text-emerald-400 mt-1">
+              <div className="text-[11px] font-medium text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 mt-1">
                 Kriteria otomatis:{' '}
                 {lastSummary.kriteria === 'sendiri'
                   ? 'Sendiri (1 Orang)'
@@ -1355,7 +1355,7 @@ export const DasarPdfUploader: React.FC<DasarPdfUploaderProps> = ({
               <button
                 type="button"
                 onClick={onOpenDirectoryMulti}
-                className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#0B5D3B] dark:text-emerald-400 st-surface border border-emerald-300 dark:border-emerald-700 rounded-md hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors whitespace-nowrap shrink-0"
+                className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 st-surface border border-emerald-300 dark:border-emerald-700 rounded-md hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors whitespace-nowrap shrink-0"
               >
                 <Users className="w-3.5 h-3.5" />
                 Pilih Tim dari Direktori
@@ -1377,9 +1377,9 @@ export const DasarPdfUploader: React.FC<DasarPdfUploaderProps> = ({
                     }
                   )
                 }
-                className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium st-text-secondary st-surface border border-slate-300 night:border-[#d3c096] dark:border-slate-600 rounded-md hover:bg-slate-50 night:hover:bg-[#efe3c4] dark:hover:bg-slate-800 hover:text-[#0B5D3B] hover:border-emerald-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
+                className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium st-text-secondary st-surface border border-slate-300 night:border-amber-500/30 dark:border-slate-600 rounded-md hover:bg-slate-50 night:hover:bg-amber-500/18 dark:hover:bg-slate-800 hover:text-[#0B5D3B] hover:border-emerald-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
               >
-                <Sparkles className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400" />
+                <Sparkles className="w-3.5 h-3.5 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400" />
                 Ekstrak Ulang Mode Teliti
               </button>
             )}
@@ -1442,14 +1442,14 @@ export const DasarPdfUploader: React.FC<DasarPdfUploaderProps> = ({
                   />
                   {zoomPreview.isLoading && (
                     <div className="mt-2 flex items-center justify-center gap-1.5 text-[11px] st-text-secondary">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0B5D3B] dark:text-emerald-400" />
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400" />
                       Meningkatkan resolusi pratinjau...
                     </div>
                   )}
                 </div>
               ) : (
                 <div className="py-12 flex flex-col items-center gap-2 st-text-muted text-xs">
-                  <Loader2 className="w-5 h-5 animate-spin text-[#0B5D3B] dark:text-emerald-400" />
+                  <Loader2 className="w-5 h-5 animate-spin text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400" />
                   <span>Memuat pratinjau halaman {zoomPreview.pageNum}...</span>
                 </div>
               )}

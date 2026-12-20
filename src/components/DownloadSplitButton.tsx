@@ -60,7 +60,7 @@ export const DownloadSplitButton: React.FC<DownloadSplitButtonProps> = ({
       } ${fullWidth ? 'w-full' : ''}`}
     >
       <div
-        className={`inline-flex items-stretch rounded-lg shadow-xs overflow-hidden bg-[#0B5D3B] ${
+        className={`lg-primary-glow inline-flex items-stretch rounded-xl overflow-hidden transition-all ${
           fullWidth ? 'w-full' : ''
         }`}
       >
@@ -71,7 +71,7 @@ export const DownloadSplitButton: React.FC<DownloadSplitButtonProps> = ({
             setMenuOpen(false);
             onExport('docx');
           }}
-          className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0B5D3B] hover:bg-[#09492E] disabled:opacity-60 transition-colors whitespace-nowrap ${
+          className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold hover:brightness-110 disabled:opacity-60 transition-all whitespace-nowrap ${
             fullWidth ? 'flex-1 min-w-0' : ''
           }`}
         >
@@ -79,7 +79,7 @@ export const DownloadSplitButton: React.FC<DownloadSplitButtonProps> = ({
           <span className="truncate">{primaryLabel}</span>
         </button>
 
-        <span className="w-px bg-emerald-700/80 my-2 shrink-0" aria-hidden="true" />
+        <span className="w-px bg-current opacity-25 my-2 shrink-0" aria-hidden="true" />
 
         <button
           type="button"
@@ -89,7 +89,7 @@ export const DownloadSplitButton: React.FC<DownloadSplitButtonProps> = ({
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           title="Pilih format unduhan (.docx atau .pdf)"
-          className="min-h-[44px] min-w-[34px] inline-flex items-center justify-center px-2 text-white bg-[#0B5D3B] hover:bg-[#09492E] disabled:opacity-60 transition-colors shrink-0"
+          className="min-h-[44px] min-w-[34px] inline-flex items-center justify-center px-2 hover:brightness-110 disabled:opacity-60 transition-all shrink-0"
         >
           <ChevronDown
             className={`w-3.5 h-3.5 transition-transform duration-150 ${
@@ -103,7 +103,7 @@ export const DownloadSplitButton: React.FC<DownloadSplitButtonProps> = ({
         <div
           role="menu"
           aria-label="Pilihan format unduhan surat"
-          className={`absolute right-0 w-72 max-w-[calc(100vw-2rem)] st-surface border st-border rounded-xl shadow-2xl p-1.5 z-50 space-y-1 ${
+          className={`absolute right-0 w-72 max-w-[calc(100vw-2rem)] lg-glass-modal rounded-2xl p-1.5 z-50 space-y-1 ${
             menuPlacement === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
           }`}
         >
@@ -115,10 +115,10 @@ export const DownloadSplitButton: React.FC<DownloadSplitButtonProps> = ({
               setMenuOpen(false);
               onExport('docx');
             }}
-            className="w-full text-left flex items-start gap-2.5 p-2.5 rounded-lg hover:bg-slate-100 night:hover:bg-[#f5ecd5] dark:hover:bg-slate-800 transition-colors"
+            className="w-full text-left flex items-start gap-2.5 p-2.5 rounded-lg hover:bg-slate-100 night:hover:bg-amber-500/15 dark:hover:bg-slate-800 transition-colors"
           >
-            <div className="w-8 h-8 rounded-lg bg-sky-50 night:bg-emerald-900/15 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 flex items-center justify-center shrink-0 mt-0.5">
-              <FileText className="w-4 h-4 text-sky-700 dark:text-sky-300" />
+            <div className="w-8 h-8 rounded-lg bg-sky-50 night:bg-emerald-500/16 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 flex items-center justify-center shrink-0 mt-0.5">
+              <FileText className="w-4 h-4 text-sky-700 night:text-sky-300 dark:text-sky-300" />
             </div>
             <div className="min-w-0">
               <div className="text-xs font-semibold st-text-primary">
@@ -140,10 +140,10 @@ export const DownloadSplitButton: React.FC<DownloadSplitButtonProps> = ({
               setMenuOpen(false);
               onExport('pdf');
             }}
-            className="w-full text-left flex items-start gap-2.5 p-2.5 rounded-lg hover:bg-slate-100 night:hover:bg-[#f5ecd5] dark:hover:bg-slate-800 transition-colors"
+            className="w-full text-left flex items-start gap-2.5 p-2.5 rounded-lg hover:bg-slate-100 night:hover:bg-amber-500/15 dark:hover:bg-slate-800 transition-colors"
           >
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 night:bg-emerald-900/15 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center shrink-0 mt-0.5">
-              <FileDown className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-300" />
+            <div className="w-8 h-8 rounded-lg bg-emerald-50 night:bg-emerald-500/16 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center shrink-0 mt-0.5">
+              <FileDown className="w-4 h-4 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-300" />
             </div>
             <div className="min-w-0">
               <div className="text-xs font-semibold st-text-primary">

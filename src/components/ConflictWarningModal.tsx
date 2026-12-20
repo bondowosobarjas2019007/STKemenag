@@ -30,7 +30,7 @@ export const ConflictWarningModal: React.FC<ConflictWarningModalProps> = ({
     >
       <div className="w-full max-w-lg st-surface border st-border rounded-xl shadow-2xl overflow-hidden flex flex-col">
         {/* HEADER */}
-        <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b st-border bg-amber-500/10 night:bg-[#efe3c4] dark:bg-amber-950/40 shrink-0">
+        <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b st-border bg-amber-500/10 night:bg-[#3a2414]/80 dark:bg-amber-950/40 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
             <h2
@@ -60,10 +60,10 @@ export const ConflictWarningModal: React.FC<ConflictWarningModalProps> = ({
             {conflicts.map((conflict, idx) => (
               <div
                 key={`${conflict.pegawaiNip}-${conflict.existingIdSurat}-${idx}`}
-                className="p-3 rounded-lg border border-amber-200 dark:border-amber-800/70 bg-amber-50/80 night:bg-[#f5ecd5] dark:bg-amber-950/30 text-xs space-y-1"
+                className="p-3 rounded-lg border border-amber-200 dark:border-amber-800/70 bg-amber-50/80 night:bg-[#322013]/75 dark:bg-amber-950/30 text-xs space-y-1"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-amber-900 night:text-[#423425] dark:text-amber-200 flex items-center gap-1.5">
+                  <span className="font-bold text-amber-900 night:text-amber-100/90 dark:text-amber-200 flex items-center gap-1.5">
                     <UserX className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                     {conflict.pegawaiNama}
                   </span>
@@ -74,7 +74,7 @@ export const ConflictWarningModal: React.FC<ConflictWarningModalProps> = ({
                   )}
                 </div>
 
-                <div className="text-[11px] text-amber-900/90 night:text-[#423425] dark:text-amber-200/90 pt-0.5">
+                <div className="text-[11px] text-amber-900/90 night:text-amber-100/90 dark:text-amber-200/90 pt-0.5">
                   <span className="font-medium">Kegiatan Sebelumnya: </span>
                   <span className="italic">{conflict.existingKegiatan}</span>
                   {conflict.existingNomorSurat !== '-' && (

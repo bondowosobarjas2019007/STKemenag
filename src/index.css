@@ -8,58 +8,166 @@
     --font-body: 'Public Sans', system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', monospace;
 
-    /* Normal (Terang Standar) */
-    --st-bg-app: #f8fafc;
-    --st-bg-surface: #ffffff;
-    --st-bg-surface-muted: #f1f5f9;
-    --st-bg-desk: #e6eae8;
-    --st-bg-input: #ffffff;
-    --st-border: #e2e8f0;
-    --st-border-strong: #cbd5e1;
+    /* Normal (Light Mode — Sejuk Putih-Zamrud & Emas Kemenag) */
+    --st-bg-app: #eef6f3;
+    --st-bg-surface: rgba(255, 255, 255, 0.66);
+    --st-bg-surface-solid: #ffffff;
+    --st-bg-surface-muted: rgba(241, 248, 245, 0.72);
+    --st-bg-desk: rgba(226, 238, 233, 0.45);
+    --st-bg-input: rgba(255, 255, 255, 0.82);
+    --st-border: rgba(15, 23, 42, 0.09);
+    --st-border-strong: rgba(5, 150, 105, 0.24);
     --st-text-primary: #0f172a;
-    --st-text-secondary: #334155;
-    --st-text-muted: #64748b;
-    --st-hover-surface: #f8fafc;
+    --st-text-secondary: #2b3a4a;
+    --st-text-muted: #526575;
+    --st-hover-surface: rgba(255, 255, 255, 0.86);
+
+    /* Apple Liquid Glass Material — Light */
+    --lg-canvas-bg:
+      radial-gradient(ellipse 80% 65% at 8% 12%, rgba(16, 185, 129, 0.20) 0%, transparent 56%),
+      radial-gradient(ellipse 68% 58% at 92% 16%, rgba(212, 175, 55, 0.16) 0%, transparent 54%),
+      radial-gradient(ellipse 75% 60% at 50% 96%, rgba(5, 150, 105, 0.14) 0%, transparent 58%),
+      radial-gradient(ellipse 55% 45% at 78% 72%, rgba(56, 189, 248, 0.10) 0%, transparent 55%),
+      linear-gradient(155deg, #f4faf7 0%, #e7f2ed 48%, #edf4f2 100%);
+    --lg-sidebar-bg: linear-gradient(160deg, rgba(255, 255, 255, 0.78) 0%, rgba(244, 252, 248, 0.58) 100%);
+    --lg-header-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.76) 0%, rgba(245, 252, 249, 0.58) 100%);
+    --lg-panel-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.74) 0%, rgba(247, 252, 250, 0.58) 100%);
+    --lg-modal-bg: linear-gradient(160deg, rgba(255, 255, 255, 0.90) 0%, rgba(246, 251, 249, 0.84) 100%);
+    --lg-rim-light: rgba(255, 255, 255, 0.92);
+    --lg-rim-soft: rgba(5, 150, 105, 0.15);
+    --lg-shadow: 0 20px 50px -16px rgba(6, 78, 59, 0.16), 0 4px 16px -4px rgba(15, 23, 42, 0.08);
+    --lg-shadow-card: 0 12px 34px -14px rgba(6, 78, 59, 0.12), 0 2px 10px -2px rgba(15, 23, 42, 0.05);
+    --lg-inner-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 1px 0 0 rgba(255, 255, 255, 0.65);
+
+    /* Kemenag Brand Accent — Light */
+    --lg-accent-bg: linear-gradient(135deg, #059669 0%, #047857 58%, #0b5d3b 100%);
+    --lg-accent-text: #ffffff;
+    --lg-accent-solid: #059669;
+    --lg-accent-soft: rgba(16, 185, 129, 0.14);
+    --lg-accent-glow: 0 8px 24px -6px rgba(5, 150, 105, 0.52), 0 0 0 1px rgba(212, 175, 55, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+    --lg-trim-gradient: linear-gradient(90deg, transparent 0%, rgba(16, 185, 129, 0.65) 28%, rgba(212, 175, 55, 0.78) 55%, rgba(16, 185, 129, 0.55) 82%, transparent 100%);
+    --lg-hover-bg: rgba(5, 150, 105, 0.09);
+    --lg-hover-glow: 0 6px 18px -6px rgba(5, 150, 105, 0.25);
+
+    /* High-contrast WIB clock pill */
+    --lg-clock-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.92) 0%, rgba(236, 253, 245, 0.88) 100%);
+    --lg-clock-text: #064e3b;
+    --lg-clock-muted: #047857;
+    --lg-clock-border: rgba(5, 150, 105, 0.28);
+
     color-scheme: light;
   }
 
   html.theme-night {
-    /* Night Light (Baca Malam / Warm Eye-Care) */
-    --st-bg-app: #fdf6e3;
-    --st-bg-surface: #fbf2db;
-    --st-bg-surface-muted: #f5ecd5;
-    --st-bg-desk: #efe3c4;
-    --st-bg-input: #fffaf0;
-    --st-border: #e4d5b3;
-    --st-border-strong: #d3c096;
-    --st-text-primary: #3b3228;
-    --st-text-secondary: #4e4234;
-    --st-text-muted: #766651;
-    --st-hover-surface: #f5ecd5;
-    color-scheme: light;
+    /* Night / Warm Amber Mode — Gelap Hangat Amber + Trim Zamrud Kemenag */
+    --st-bg-app: #18100a;
+    --st-bg-surface: rgba(44, 28, 16, 0.62);
+    --st-bg-surface-solid: #281a10;
+    --st-bg-surface-muted: rgba(58, 37, 21, 0.58);
+    --st-bg-desk: rgba(20, 13, 8, 0.52);
+    --st-bg-input: rgba(30, 19, 11, 0.78);
+    --st-border: rgba(251, 191, 36, 0.16);
+    --st-border-strong: rgba(245, 158, 11, 0.34);
+    --st-text-primary: #fef3c7;
+    --st-text-secondary: #f3d7a4;
+    --st-text-muted: #c8a272;
+    --st-hover-surface: rgba(245, 158, 11, 0.14);
+
+    /* Apple Liquid Glass Material — Warm Amber Night */
+    --lg-canvas-bg:
+      radial-gradient(ellipse 78% 60% at 10% 10%, rgba(245, 158, 11, 0.24) 0%, transparent 56%),
+      radial-gradient(ellipse 68% 58% at 90% 14%, rgba(217, 119, 6, 0.20) 0%, transparent 54%),
+      radial-gradient(ellipse 72% 58% at 48% 98%, rgba(16, 185, 129, 0.14) 0%, transparent 56%),
+      radial-gradient(ellipse 52% 44% at 80% 78%, rgba(212, 175, 55, 0.14) 0%, transparent 54%),
+      linear-gradient(155deg, #1a110a 0%, #24160c 46%, #16100a 100%);
+    --lg-sidebar-bg: linear-gradient(165deg, rgba(56, 35, 18, 0.74) 0%, rgba(30, 19, 11, 0.64) 100%);
+    --lg-header-bg: linear-gradient(135deg, rgba(54, 34, 18, 0.72) 0%, rgba(32, 20, 12, 0.60) 100%);
+    --lg-panel-bg: linear-gradient(165deg, rgba(48, 30, 16, 0.68) 0%, rgba(28, 18, 10, 0.60) 100%);
+    --lg-modal-bg: linear-gradient(160deg, rgba(52, 33, 18, 0.90) 0%, rgba(30, 19, 11, 0.88) 100%);
+    --lg-rim-light: rgba(254, 243, 199, 0.34);
+    --lg-rim-soft: rgba(245, 158, 11, 0.16);
+    --lg-shadow: 0 22px 54px -14px rgba(0, 0, 0, 0.62), 0 0 26px -12px rgba(245, 158, 11, 0.25);
+    --lg-shadow-card: 0 14px 36px -14px rgba(0, 0, 0, 0.52), 0 2px 12px -4px rgba(245, 158, 11, 0.12);
+    --lg-inner-sheen: inset 0 1px 0 rgba(254, 243, 199, 0.28), inset 1px 0 0 rgba(254, 243, 199, 0.16);
+
+    /* Accent — Glowing Orange-Gold with Emerald Kemenag Trim */
+    --lg-accent-bg: linear-gradient(135deg, #f59e0b 0%, #d97706 58%, #b45309 100%);
+    --lg-accent-text: #1c1006;
+    --lg-accent-solid: #f59e0b;
+    --lg-accent-soft: rgba(245, 158, 11, 0.18);
+    --lg-accent-glow: 0 8px 26px -6px rgba(245, 158, 11, 0.58), 0 0 0 1px rgba(16, 185, 129, 0.35), inset 0 1px 0 rgba(255, 251, 235, 0.55);
+    --lg-trim-gradient: linear-gradient(90deg, transparent 0%, rgba(16, 185, 129, 0.72) 22%, rgba(245, 158, 11, 0.88) 52%, rgba(212, 175, 55, 0.78) 76%, transparent 100%);
+    --lg-hover-bg: rgba(245, 158, 11, 0.14);
+    --lg-hover-glow: 0 6px 18px -6px rgba(245, 158, 11, 0.32);
+
+    /* High-contrast WIB clock pill */
+    --lg-clock-bg: linear-gradient(135deg, rgba(254, 243, 199, 0.96) 0%, rgba(253, 230, 138, 0.92) 100%);
+    --lg-clock-text: #3b1f06;
+    --lg-clock-muted: #92400e;
+    --lg-clock-border: rgba(212, 175, 55, 0.65);
+
+    color-scheme: dark;
   }
 
   html.dark {
-    /* Dark Mode */
-    --st-bg-app: #0f172a;
-    --st-bg-surface: #1e293b;
-    --st-bg-surface-muted: #0f172a;
-    --st-bg-desk: #090e1a;
-    --st-bg-input: #0f172a;
-    --st-border: #334155;
-    --st-border-strong: #475569;
+    /* Dark Midnight Navy Mode — Navy + Glowing Blue & Trim Zamrud-Emas Kemenag */
+    --st-bg-app: #070e1d;
+    --st-bg-surface: rgba(15, 28, 52, 0.60);
+    --st-bg-surface-solid: #0f1d36;
+    --st-bg-surface-muted: rgba(22, 38, 68, 0.58);
+    --st-bg-desk: rgba(5, 10, 22, 0.55);
+    --st-bg-input: rgba(9, 18, 36, 0.78);
+    --st-border: rgba(148, 197, 255, 0.16);
+    --st-border-strong: rgba(56, 189, 248, 0.30);
     --st-text-primary: #f1f5f9;
-    --st-text-secondary: #cbd5e1;
-    --st-text-muted: #94a3b8;
-    --st-hover-surface: #273549;
+    --st-text-secondary: #cbd9ea;
+    --st-text-muted: #8fa6c4;
+    --st-hover-surface: rgba(56, 189, 248, 0.12);
+
+    /* Apple Liquid Glass Material — Midnight Navy */
+    --lg-canvas-bg:
+      radial-gradient(ellipse 80% 62% at 8% 10%, rgba(37, 99, 235, 0.28) 0%, transparent 56%),
+      radial-gradient(ellipse 68% 58% at 92% 14%, rgba(16, 185, 129, 0.19) 0%, transparent 54%),
+      radial-gradient(ellipse 70% 56% at 52% 98%, rgba(14, 165, 233, 0.18) 0%, transparent 56%),
+      radial-gradient(ellipse 52% 42% at 82% 76%, rgba(212, 175, 55, 0.11) 0%, transparent 54%),
+      linear-gradient(155deg, #060d1c 0%, #0b162c 48%, #071022 100%);
+    --lg-sidebar-bg: linear-gradient(165deg, rgba(20, 36, 68, 0.72) 0%, rgba(10, 20, 40, 0.62) 100%);
+    --lg-header-bg: linear-gradient(135deg, rgba(20, 36, 68, 0.70) 0%, rgba(11, 22, 44, 0.58) 100%);
+    --lg-panel-bg: linear-gradient(165deg, rgba(16, 30, 56, 0.66) 0%, rgba(10, 19, 38, 0.58) 100%);
+    --lg-modal-bg: linear-gradient(160deg, rgba(20, 36, 66, 0.90) 0%, rgba(10, 19, 38, 0.88) 100%);
+    --lg-rim-light: rgba(219, 234, 254, 0.30);
+    --lg-rim-soft: rgba(56, 189, 248, 0.16);
+    --lg-shadow: 0 22px 54px -14px rgba(0, 0, 0, 0.68), 0 0 28px -12px rgba(59, 130, 246, 0.28);
+    --lg-shadow-card: 0 14px 36px -14px rgba(0, 0, 0, 0.56), 0 2px 12px -4px rgba(59, 130, 246, 0.14);
+    --lg-inner-sheen: inset 0 1px 0 rgba(219, 234, 254, 0.25), inset 1px 0 0 rgba(219, 234, 254, 0.14);
+
+    /* Accent — Glowing Sky/Cobalt Blue with Kemenag Emerald-Gold Trim */
+    --lg-accent-bg: linear-gradient(135deg, #2563eb 0%, #0284c7 58%, #0d9488 100%);
+    --lg-accent-text: #ffffff;
+    --lg-accent-solid: #38bdf8;
+    --lg-accent-soft: rgba(56, 189, 248, 0.16);
+    --lg-accent-glow: 0 8px 26px -6px rgba(37, 99, 235, 0.58), 0 0 0 1px rgba(16, 185, 129, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    --lg-trim-gradient: linear-gradient(90deg, transparent 0%, rgba(16, 185, 129, 0.72) 24%, rgba(212, 175, 55, 0.76) 50%, rgba(56, 189, 248, 0.78) 78%, transparent 100%);
+    --lg-hover-bg: rgba(56, 189, 248, 0.12);
+    --lg-hover-glow: 0 6px 18px -6px rgba(56, 189, 248, 0.30);
+
+    /* High-contrast WIB clock pill */
+    --lg-clock-bg: linear-gradient(135deg, rgba(241, 245, 249, 0.96) 0%, rgba(224, 242, 254, 0.92) 100%);
+    --lg-clock-text: #0f172a;
+    --lg-clock-muted: #0369a1;
+    --lg-clock-border: rgba(56, 189, 248, 0.55);
+
     color-scheme: dark;
   }
 
   body {
     font-family: var(--font-body);
     background-color: var(--st-bg-app);
+    background-image: var(--lg-canvas-bg);
+    background-attachment: fixed;
     color: var(--st-text-primary);
-    transition: background-color 180ms ease, color 180ms ease;
+    transition: background-color 260ms ease, color 200ms ease;
+    min-height: 100vh;
   }
 
   h1, h2, h3, .font-display {
@@ -74,30 +182,35 @@
 
 @layer components {
   .st-app {
-    background-color: var(--st-bg-app);
+    background-color: transparent;
     color: var(--st-text-primary);
   }
 
   .st-surface {
-    background-color: var(--st-bg-surface);
+    background: var(--st-bg-surface);
     color: var(--st-text-primary);
     border-color: var(--st-border);
+    backdrop-filter: blur(22px) saturate(165%);
+    -webkit-backdrop-filter: blur(22px) saturate(165%);
   }
 
   .st-surface-muted {
-    background-color: var(--st-bg-surface-muted);
+    background: var(--st-bg-surface-muted);
     color: var(--st-text-secondary);
     border-color: var(--st-border);
   }
 
   .st-desk {
-    background-color: var(--st-bg-desk);
+    background: var(--st-bg-desk);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
   }
 
   .st-input {
-    background-color: var(--st-bg-input);
+    background: var(--st-bg-input);
     color: var(--st-text-primary);
     border-color: var(--st-border-strong);
+    transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
   }
 
   .st-input::placeholder {
@@ -119,6 +232,184 @@
 
   .st-text-muted {
     color: var(--st-text-muted);
+  }
+
+  /* ================= APPLE LIQUID GLASS SURFACES ================= */
+  .lg-canvas {
+    background-color: var(--st-bg-app);
+    background-image: var(--lg-canvas-bg);
+    background-attachment: fixed;
+    position: relative;
+  }
+
+  .lg-glass-sidebar {
+    background: var(--lg-sidebar-bg);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    border-top: 1px solid var(--lg-rim-light);
+    border-left: 1px solid var(--lg-rim-light);
+    border-right: 1px solid var(--lg-rim-soft);
+    border-bottom: 1px solid var(--lg-rim-soft);
+    box-shadow: var(--lg-shadow), var(--lg-inner-sheen);
+    position: relative;
+  }
+
+  .lg-glass-header {
+    background: var(--lg-header-bg);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    border-top: 1px solid var(--lg-rim-light);
+    border-left: 1px solid var(--lg-rim-light);
+    border-right: 1px solid var(--lg-rim-soft);
+    border-bottom: 1px solid var(--lg-rim-soft);
+    box-shadow: var(--lg-shadow-card), var(--lg-inner-sheen);
+  }
+
+  .lg-glass-card {
+    background: var(--lg-panel-bg);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    border-top: 1px solid var(--lg-rim-light);
+    border-left: 1px solid var(--lg-rim-light);
+    border-right: 1px solid var(--lg-rim-soft);
+    border-bottom: 1px solid var(--lg-rim-soft);
+    box-shadow: var(--lg-shadow-card), var(--lg-inner-sheen);
+  }
+
+  .lg-glass-modal {
+    background: var(--lg-modal-bg);
+    backdrop-filter: blur(32px) saturate(190%);
+    -webkit-backdrop-filter: blur(32px) saturate(190%);
+    border-top: 1px solid var(--lg-rim-light);
+    border-left: 1px solid var(--lg-rim-light);
+    border-right: 1px solid var(--lg-rim-soft);
+    border-bottom: 1px solid var(--lg-rim-soft);
+    box-shadow: var(--lg-shadow), var(--lg-inner-sheen);
+  }
+
+  /* Kemenag Emerald-Gold Trim Line */
+  .lg-kemenag-trim {
+    height: 1.5px;
+    background: var(--lg-trim-gradient);
+    opacity: 0.9;
+  }
+
+  /* Logo Frame: White thin glass box + thin gold ring + subtle emerald glow */
+  .lg-logo-frame {
+    background: rgba(255, 255, 255, 0.94);
+    border: 1.5px solid rgba(212, 175, 55, 0.65);
+    box-shadow:
+      0 0 0 2px rgba(16, 185, 129, 0.18),
+      0 6px 18px -4px rgba(5, 150, 105, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 1);
+  }
+
+  /* Sidebar Active Pill with Glow & Inner Sheen */
+  .lg-nav-active {
+    background: var(--lg-accent-bg);
+    color: var(--lg-accent-text);
+    box-shadow: var(--lg-accent-glow);
+  }
+
+  .lg-nav-idle {
+    color: var(--st-text-secondary);
+    transition: background-color 180ms ease, color 180ms ease, box-shadow 200ms ease, transform 180ms ease;
+  }
+
+  .lg-nav-idle:hover {
+    background: var(--lg-hover-bg);
+    color: var(--st-text-primary);
+    box-shadow: var(--lg-hover-glow), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  }
+
+  /* Primary Action Glow Button */
+  .lg-primary-glow {
+    background: var(--lg-accent-bg);
+    color: var(--lg-accent-text);
+    box-shadow: var(--lg-accent-glow);
+  }
+
+  /* Power Off Red Glowing Button */
+  .lg-power-btn {
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.16) 0%, rgba(220, 38, 38, 0.10) 100%);
+    border: 1px solid rgba(239, 68, 68, 0.48);
+    color: #dc2626;
+    box-shadow: 0 0 14px -4px rgba(239, 68, 68, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    transition: transform 160ms ease, box-shadow 200ms ease, background 180ms ease, color 160ms ease;
+  }
+
+  html.theme-night .lg-power-btn,
+  html.dark .lg-power-btn {
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.28) 0%, rgba(185, 28, 28, 0.22) 100%);
+    border-color: rgba(248, 113, 113, 0.58);
+    color: #fecaca;
+    box-shadow: 0 0 18px -4px rgba(239, 68, 68, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  }
+
+  .lg-power-btn:hover {
+    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+    color: #ffffff;
+    border-color: rgba(254, 202, 202, 0.72);
+    box-shadow: 0 0 22px -2px rgba(239, 68, 68, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    transform: translateY(-1px);
+  }
+
+  /* High-Contrast WIB Clock Pill */
+  .lg-clock-pill {
+    background: var(--lg-clock-bg);
+    color: var(--lg-clock-text);
+    border: 1px solid var(--lg-clock-border);
+    box-shadow: 0 6px 18px -6px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  }
+
+  .lg-clock-pill-label {
+    color: var(--lg-clock-muted);
+  }
+
+  /* Sidebar Width Smooth Hover-to-Expand (320ms) */
+  .lg-sidebar-expand {
+    transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 260ms ease;
+  }
+
+  /* Solid dropdown surfaces so open popovers remain crystal clear over glass */
+  .st-popover-surface {
+    background: var(--st-bg-surface-solid);
+    color: var(--st-text-primary);
+    border-color: var(--st-border-strong);
+  }
+
+  /* Sleek translucent scrollbars inside glass panels */
+  .lg-glass-card::-webkit-scrollbar,
+  .lg-glass-card *::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+
+  .lg-glass-card::-webkit-scrollbar-track,
+  .lg-glass-card *::-webkit-scrollbar-track {
+    background: transparent;
+    margin: 14px 0;
+  }
+
+  .lg-glass-card::-webkit-scrollbar-thumb,
+  .lg-glass-card *::-webkit-scrollbar-thumb {
+    background: rgba(100, 116, 139, 0.28);
+    border-radius: 9999px;
+  }
+
+  html.theme-night .lg-glass-card::-webkit-scrollbar-thumb,
+  html.theme-night .lg-glass-card *::-webkit-scrollbar-thumb {
+    background: rgba(245, 158, 11, 0.30);
+  }
+
+  html.dark .lg-glass-card::-webkit-scrollbar-thumb,
+  html.dark .lg-glass-card *::-webkit-scrollbar-thumb {
+    background: rgba(148, 197, 255, 0.26);
+  }
+
+  .lg-glass-card::-webkit-scrollbar-thumb:hover,
+  .lg-glass-card *::-webkit-scrollbar-thumb:hover {
+    background: rgba(100, 116, 139, 0.45);
   }
 }
 
@@ -144,6 +435,51 @@
   border-collapse: collapse;
 }
 
+/* Live WIB Clock Vertical Slide-Up & Fade Animation */
+@keyframes wibSlideUpIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 75%, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes wibSlideUpOut {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -75%, 0);
+  }
+}
+
+.wib-digit-enter {
+  animation: wibSlideUpIn 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.wib-digit-exit {
+  animation: wibSlideUpOut 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Subtle glass ambient orb drift */
+@keyframes lgAmbientDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(18px, -14px, 0) scale(1.04);
+  }
+}
+
+.lg-ambient-orb {
+  animation: lgAmbientDrift 18s ease-in-out infinite;
+}
+
 /* Print Stylesheet: Only print the exact A4 pages cleanly */
 @page {
   size: A4 portrait;
@@ -153,6 +489,7 @@
 @media print {
   html, body {
     background: #ffffff !important;
+    background-image: none !important;
     color: #000000 !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -168,6 +505,11 @@
     padding: 0 !important;
     margin: 0 !important;
     background: #ffffff !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
     overflow: visible !important;
     position: static !important;
     width: auto !important;
@@ -304,8 +646,117 @@
   .splash-radar-1,
   .splash-radar-2,
   .splash-text-shimmer,
-  .splash-particle {
+  .splash-particle,
+  .lg-ambient-orb,
+  .wib-digit-enter,
+  .wib-digit-exit,
+  .theme-cursor-burst,
+  .theme-cursor-tip-glow {
     animation: none !important;
+  }
+}
+
+/* ================= CUSTOM LAPTOP CURSOR (THEME-AWARE SVG) ================= */
+html.has-custom-cursor,
+html.has-custom-cursor * {
+  cursor: none !important;
+}
+
+/* Restore crisp native I-beam cursor in editable fields for typing & selection */
+html.has-custom-cursor input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="range"]):not([type="color"]):not([type="file"]),
+html.has-custom-cursor textarea,
+html.has-custom-cursor [contenteditable="true"],
+html.has-custom-cursor [contenteditable=""] {
+  cursor: text !important;
+}
+
+html.has-custom-cursor select {
+  cursor: default !important;
+}
+
+@keyframes themeCursorBurst {
+  0% {
+    transform: translate3d(-50%, -50%, 0) scale(0.3);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(-50%, -50%, 0) scale(1.9);
+    opacity: 0;
+  }
+}
+
+@keyframes themeCursorTipGlow {
+  0% {
+    transform: translate3d(-50%, -50%, 0) scale(0.45);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate3d(-50%, -50%, 0) scale(2.15);
+    opacity: 0;
+  }
+}
+
+.theme-cursor-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  overflow: hidden;
+}
+
+.theme-cursor-pointer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transition: opacity 110ms ease-out;
+}
+
+.theme-cursor-arrow-inner {
+  transform-origin: 2px 2px;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.theme-cursor-arrow-inner.is-pressed {
+  transform: scale(0.88);
+  transition-duration: 70ms;
+}
+
+.theme-cursor-burst {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  border-width: 2px;
+  border-style: solid;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: themeCursorBurst 550ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.theme-cursor-tip-glow {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: themeCursorTipGlow 360ms ease-out forwards;
+}
+
+@media print {
+  html.has-custom-cursor,
+  html.has-custom-cursor * {
+    cursor: auto !important;
+  }
+
+  .theme-cursor-layer {
+    display: none !important;
   }
 }
 

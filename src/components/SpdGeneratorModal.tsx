@@ -35,19 +35,21 @@ import {
 interface SpdGeneratorModalProps {
   isOpen: boolean;
   surat: SuratTugasData;
+  initialSpdData?: SpdFormData | null;
   onClose: () => void;
   onAutoSyncSpd?: (spd: SpdFormData) => Promise<void>;
+  onSpdExported?: (spd: SpdFormData, format: 'docx' | 'pdf') => void;
   showToast: (msg: string) => void;
 }
 
-interface SpdPagePairProps {
+export interface SpdPagePairProps {
   formData: SpdFormData;
   pegawaiTarget: Pegawai;
   followers: Pegawai[];
   isExportHost?: boolean;
 }
 
-const SpdPagePair: React.FC<SpdPagePairProps> = ({
+export const SpdPagePair: React.FC<SpdPagePairProps> = ({
   formData,
   pegawaiTarget,
   followers,
@@ -585,14 +587,32 @@ const SpdPagePair: React.FC<SpdPagePairProps> = ({
 export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
   isOpen,
   surat,
+  initialSpdData = null,
   onClose,
   onAutoSyncSpd,
+  onSpdExported,
   showToast,
 }) => {
   const { isMobileLayout, isForcedMobile } = useViewport();
   const [activeTab, setActiveTab] = useState<'form' | 'preview'>('form');
+  const buildInitialForm = (
+    targetSurat: SuratTugasData,
+    override?: SpdFormData | null
+  ): SpdFormData => {
+    if (override) {
+      return {
+        ...override,
+        pegawaiList: (override.pegawaiList?.length
+          ? override.pegawaiList
+          : targetSurat.pegawaiList
+        ).map((p) => ({ ...p })),
+      };
+    }
+    return createInitialSpdData(targetSurat);
+  };
+
   const [formData, setFormData] = useState<SpdFormData>(() =>
-    createInitialSpdData(surat)
+    buildInitialForm(surat, initialSpdData)
   );
   const [previewPegawaiIndex, setPreviewPegawaiIndex] = useState<number>(0);
   const [isExporting, setIsExporting] = useState<boolean>(false);
@@ -601,9 +621,13 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
   const printContainerRef = useRef<HTMLDivElement | null>(null);
   const pdfExportHostRef = useRef<HTMLDivElement | null>(null);
 
-  // Reset form when opening for a different Surat Tugas
+  // Reset form when opening for a different Surat Tugas or prefill override
   const suratId = surat.id;
-  const initialData = useMemo(() => createInitialSpdData(surat), [suratId]);
+  const initialData = useMemo(
+    () => buildInitialForm(surat, initialSpdData),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [suratId, initialSpdData]
+  );
   useEffect(() => {
     setFormData(initialData);
     setPreviewPegawaiIndex(0);
@@ -663,6 +687,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
     setExportType('docx');
     try {
       await exportSpdDocx(formData);
+      onSpdExported?.(formData, 'docx');
 
       // Background auto-sync to Sheets
       if (onAutoSyncSpd) {
@@ -708,6 +733,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
       const pdfFileName = `SPD_${cleanLeader}${suffix}_(${formData.tanggalBerangkat}).pdf`;
 
       await exportSpdPdf(targetContainer, pdfFileName);
+      onSpdExported?.(formData, 'pdf');
 
       // Background auto-sync to Sheets
       if (onAutoSyncSpd) {
@@ -766,9 +792,9 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
         }`}
       >
         {/* MODAL HEADER */}
-        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b st-border bg-[#0B5D3B]/5 night:bg-[#efe3c4] dark:bg-emerald-950/30 shrink-0">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b st-border bg-[#0B5D3B]/5 night:bg-[#3a2414]/80 dark:bg-emerald-950/30 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Briefcase className="w-5 h-5 text-[#0B5D3B] dark:text-emerald-400 shrink-0" />
+            <Briefcase className="w-5 h-5 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 shrink-0" />
             <div>
               <h2 className="text-sm sm:text-base font-bold st-text-primary truncate">
                 Generator Surat Perjalanan Dinas (SPD)
@@ -796,7 +822,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
             onClick={() => setActiveTab('form')}
             className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
               activeTab === 'form'
-                ? 'st-surface text-[#0B5D3B] dark:text-emerald-400 shadow-xs'
+                ? 'st-surface text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 shadow-xs'
                 : 'st-text-secondary'
             }`}
           >
@@ -808,7 +834,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
             onClick={() => setActiveTab('preview')}
             className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
               activeTab === 'preview'
-                ? 'st-surface text-[#0B5D3B] dark:text-emerald-400 shadow-xs'
+                ? 'st-surface text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 shadow-xs'
                 : 'st-text-secondary'
             }`}
           >
@@ -838,7 +864,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
                   }
                   className={`p-2.5 text-left border rounded-lg transition-colors text-xs flex flex-col justify-between ${
                     formData.formatMode === 'per_file'
-                      ? 'border-[#0B5D3B] bg-[#0B5D3B]/10 text-[#0B5D3B] dark:text-emerald-300 font-semibold shadow-xs'
+                      ? 'border-[#0B5D3B] bg-[#0B5D3B]/10 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-300 font-semibold shadow-xs'
                       : 'st-surface st-text-secondary border-slate-200 dark:border-slate-700 hover:opacity-90'
                   }`}
                 >
@@ -860,7 +886,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
                   }
                   className={`p-2.5 text-left border rounded-lg transition-colors text-xs flex flex-col justify-between ${
                     formData.formatMode === 'gabung'
-                      ? 'border-[#0B5D3B] bg-[#0B5D3B]/10 text-[#0B5D3B] dark:text-emerald-300 font-semibold shadow-xs'
+                      ? 'border-[#0B5D3B] bg-[#0B5D3B]/10 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-300 font-semibold shadow-xs'
                       : 'st-surface st-text-secondary border-slate-200 dark:border-slate-700 hover:opacity-90'
                   }`}
                 >
@@ -893,7 +919,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
                     key={preset.id}
                     className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-colors ${
                       formData.ppkMode === preset.id
-                        ? 'border-[#0B5D3B] bg-[#0B5D3B]/5 dark:bg-emerald-950/40 text-[#0B5D3B] dark:text-emerald-300 font-semibold'
+                        ? 'border-[#0B5D3B] bg-[#0B5D3B]/5 dark:bg-emerald-950/40 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-300 font-semibold'
                         : 'st-surface st-text-secondary border-slate-200 dark:border-slate-700'
                     }`}
                   >
@@ -916,7 +942,7 @@ export const SpdGeneratorModal: React.FC<SpdGeneratorModalProps> = ({
                 <label
                   className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-colors ${
                     formData.ppkMode === 'manual'
-                      ? 'border-[#0B5D3B] bg-[#0B5D3B]/5 dark:bg-emerald-950/40 text-[#0B5D3B] dark:text-emerald-300 font-semibold'
+                      ? 'border-[#0B5D3B] bg-[#0B5D3B]/5 dark:bg-emerald-950/40 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-300 font-semibold'
                       : 'st-surface st-text-secondary border-slate-200 dark:border-slate-700'
                   }`}
                 >

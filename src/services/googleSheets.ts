@@ -369,19 +369,49 @@ export function findDuplicateSuratAcrossSources(
   return null;
 }
 
+export interface CheckScheduleConflictsOptions {
+  excludeIds?: string[];
+  isSpdFlow?: boolean;
+  skipSameActivityAndDates?: boolean;
+}
+
+function normalizeActivityKey(val?: string | null): string {
+  return (val || '')
+    .toLowerCase()
+    .replace(/^kegiatan\s+/i, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function checkScheduleConflicts(
   targetSurat: SuratTugasData,
   sheetRows: TrackedSuratRow[],
   localArchive: ArsipSurat[] = [],
-  extraMigrasiItems: SuratTugasData[] = []
+  extraMigrasiItems: SuratTugasData[] = [],
+  options?: CheckScheduleConflictsOptions
 ): ScheduleConflict[] {
   const conflicts: ScheduleConflict[] = [];
   const targetId = (targetSurat.id || '').trim();
+  const excludeSet = new Set<string>(
+    [targetId, ...(options?.excludeIds || [])]
+      .map((s) => (s || '').trim())
+      .filter(Boolean)
+  );
+  const skipSameActivity = Boolean(
+    options?.isSpdFlow || options?.skipSameActivityAndDates
+  );
+  const targetActivityKey = normalizeActivityKey(targetSurat.namaKegiatan);
+  const targetNomorKey = (targetSurat.nomorSurat || '').trim().toLowerCase();
+
   const targetRange = parseDateRange(
     targetSurat.tanggalMulai,
     targetSurat.tanggalSelesai
   );
   if (!targetRange) return [];
+
+  const targetStartIso = toIsoDateString(targetRange.start);
+  const targetEndIso = toIsoDateString(targetRange.end);
 
   const targetPegawaiNips = new Map<string, string>();
   const targetPegawaiNames = new Map<string, string>();
@@ -406,11 +436,43 @@ export function checkScheduleConflicts(
     recMulai: string,
     recSelesai: string,
     pegawaiList: Array<{ nama: string; nip: string }>,
-    source: 'sheets' | 'local_tercatat'
+    source: 'sheets' | 'local_tercatat',
+    recParentId?: string
   ) => {
-    if (recId && recId === targetId) return;
+    const cleanRecId = (recId || '').trim();
+    const cleanParentId = (recParentId || '').trim();
+    if (cleanRecId && excludeSet.has(cleanRecId)) return;
+    if (cleanParentId && excludeSet.has(cleanParentId)) return;
+
     const existRange = parseDateRange(recMulai, recSelesai);
     if (!existRange) return;
+
+    const existMulaiIso = toIsoDateString(existRange.start);
+    const existSelesaiIso = toIsoDateString(existRange.end);
+
+    // Abaikan baris yang berasal dari ST induk yang sama (kegiatan & rentang tanggal identik,
+    // atau nomor surat & rentang tanggal identik) saat dipanggil dari alur Buat SPD / buka ulang surat
+    if (
+      skipSameActivity &&
+      existMulaiIso === targetStartIso &&
+      existSelesaiIso === targetEndIso
+    ) {
+      const recActivityKey = normalizeActivityKey(recKegiatan);
+      const recNomorKey = (recNomor || '').trim().toLowerCase();
+      const sameActivity =
+        Boolean(targetActivityKey) &&
+        Boolean(recActivityKey) &&
+        targetActivityKey === recActivityKey;
+      const sameNomor =
+        Boolean(targetNomorKey) &&
+        targetNomorKey !== '-' &&
+        Boolean(recNomorKey) &&
+        recNomorKey !== '-' &&
+        targetNomorKey === recNomorKey;
+      if (sameActivity || sameNomor) {
+        return;
+      }
+    }
 
     // Deteksi irisan (overlap) rentang tanggal berbasis objek Date: startA <= endB && endA >= startB
     const overlaps =
@@ -418,8 +480,6 @@ export function checkScheduleConflicts(
       targetRange.end.getTime() >= existRange.start.getTime();
     if (!overlaps) return;
 
-    const existMulaiIso = toIsoDateString(existRange.start);
-    const existSelesaiIso = toIsoDateString(existRange.end);
     const overlapDatesDisplay = formatRentangTanggal(
       existMulaiIso,
       existSelesaiIso
@@ -488,6 +548,9 @@ export function checkScheduleConflicts(
         }
       }
     }
+    const rawParentId = (
+      row.rawDraft as (SuratTugasData & { suratTugasId?: string }) | undefined
+    )?.suratTugasId;
     checkRecord(
       row.idSurat || `sheet-row-${row.rowNumber}`,
       row.nomorSurat,
@@ -495,12 +558,16 @@ export function checkScheduleConflicts(
       row.tanggalMulai,
       row.tanggalSelesai,
       pegList,
-      'sheets'
+      'sheets',
+      rawParentId
     );
   }
 
   for (const item of localArchive) {
     if (item.status !== 'Tercatat') continue;
+    const rawParentId = (
+      item.data as SuratTugasData & { suratTugasId?: string }
+    )?.suratTugasId;
     checkRecord(
       item.data.id,
       item.data.nomorSurat,
@@ -508,7 +575,8 @@ export function checkScheduleConflicts(
       item.data.tanggalMulai,
       item.data.tanggalSelesai,
       item.data.pegawaiList || [],
-      'local_tercatat'
+      'local_tercatat',
+      rawParentId
     );
   }
 

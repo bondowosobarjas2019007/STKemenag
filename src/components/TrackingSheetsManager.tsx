@@ -461,7 +461,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                 <div className="flex items-center gap-1.5 font-semibold st-text-primary flex-wrap">
                   <span className="truncate">{googleUser.displayName || 'Akun Google'}</span>
                   {isOwner && (
-                    <span className="px-1.5 py-0.5 text-[10px] font-semibold bg-amber-100 night:bg-amber-200/70 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200 rounded">
+                    <span className="px-1.5 py-0.5 text-[10px] font-semibold bg-amber-100 night:bg-amber-500/20 dark:bg-amber-900/50 text-amber-900 night:text-amber-200 dark:text-amber-200 rounded">
                       Admin / Pemilik
                     </span>
                   )}
@@ -492,8 +492,8 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
           <div
             className={`p-2 rounded-lg shrink-0 ${
               bridgeConnected || isAdminMode
-                ? 'bg-emerald-50 night:bg-emerald-900/15 dark:bg-emerald-950/50 text-[#0B5D3B] dark:text-emerald-400'
-                : 'bg-amber-50 night:bg-amber-900/15 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400'
+                ? 'bg-emerald-50 night:bg-emerald-500/16 dark:bg-emerald-950/50 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400'
+                : 'bg-amber-50 night:bg-amber-500/15 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400'
             }`}
           >
             <ShieldCheck className="w-5 h-5" />
@@ -521,7 +521,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
           <button
             type="button"
             onClick={() => setShowOwnerSetup((v) => !v)}
-            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 night:bg-emerald-900/15 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 rounded-lg hover:bg-emerald-100 dark:hover:bg-emerald-900/50 whitespace-nowrap shrink-0"
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-300 bg-emerald-50 night:bg-emerald-500/16 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 rounded-lg hover:bg-emerald-100 dark:hover:bg-emerald-900/50 whitespace-nowrap shrink-0"
           >
             <Wrench className="w-3.5 h-3.5" />
             Proteksi &amp; Jembatan Pemilik
@@ -544,7 +544,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
             }`}
           >
             <div className="flex items-start gap-3 min-w-0">
-              <div className="p-2 rounded-lg shrink-0 bg-amber-50 night:bg-amber-900/15 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300">
+              <div className="p-2 rounded-lg shrink-0 bg-amber-50 night:bg-amber-500/15 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300">
                 <Database className="w-5 h-5" />
               </div>
               <div className="text-xs space-y-0.5 min-w-0">
@@ -588,7 +588,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                 migrasiSyncProgress.phase === 'error'
                   ? 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800/70 text-red-900 dark:text-red-200'
                   : migrasiSyncProgress.phase === 'done'
-                    ? 'bg-emerald-50 night:bg-emerald-900/15 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-[#0B5D3B] dark:text-emerald-200'
+                    ? 'bg-emerald-50 night:bg-emerald-500/16 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-200'
                     : 'st-surface-muted st-border st-text-primary'
               }`}
             >
@@ -635,7 +635,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
       )}
 
       {errorMessage && (
-        <div className="p-3.5 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/70 rounded-xl text-xs text-red-800 dark:text-red-200">
+        <div className="p-3.5 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/70 rounded-xl text-xs text-red-800 night:text-red-200 dark:text-red-200">
           {errorMessage}
         </div>
       )}
@@ -686,7 +686,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
               >
                 {copiedScript ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400" />
+                    <Check className="w-3.5 h-3.5 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400" />
                     Kode Apps Script Tersalin
                   </>
                 ) : (
@@ -746,7 +746,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
       {/* CONNECTION GATE */}
       {!canViewTrackingData ? (
         <div className={`st-surface border rounded-xl text-center ${isMobileLayout ? 'p-5' : 'p-8'}`}>
-          <FileSpreadsheet className="w-10 h-10 text-[#0B5D3B] dark:text-emerald-400 mx-auto mb-3" />
+          <FileSpreadsheet className="w-10 h-10 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 mx-auto mb-3" />
           <h2 className="text-base font-semibold st-text-primary">
             Database Tracking Terpusat ke Akun Pemilik
           </h2>
@@ -768,7 +768,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
       ) : !spreadsheet ? (
         <div className={`st-surface border rounded-xl ${isMobileLayout ? 'p-5' : 'p-8'}`}>
           <div className="max-w-xl mx-auto text-center space-y-4">
-            <FileSpreadsheet className="w-10 h-10 text-[#0B5D3B] dark:text-emerald-400 mx-auto" />
+            <FileSpreadsheet className="w-10 h-10 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 mx-auto" />
             <div>
               <h2 className="text-base font-semibold st-text-primary">
                 {isAdminMode
@@ -853,7 +853,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <FileSpreadsheet className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-400 shrink-0" />
+                  <FileSpreadsheet className="w-4 h-4 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 shrink-0" />
                   <span className="text-sm font-semibold st-text-primary truncate">
                     {spreadsheet.title}
                   </span>
@@ -869,7 +869,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                     href={spreadsheet.spreadsheetUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 night:bg-emerald-900/15 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                    className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-300 bg-emerald-50 night:bg-emerald-500/16 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                     Buka Google Sheets
@@ -948,7 +948,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowNewYearForm((v) => !v)}
-                    className="min-h-[40px] inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 night:bg-emerald-900/15 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 rounded-md transition-colors whitespace-nowrap shrink-0"
+                    className="min-h-[40px] inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-300 bg-emerald-50 night:bg-emerald-500/16 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 rounded-md transition-colors whitespace-nowrap shrink-0"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     Buat Sheet Tahun Baru
@@ -1022,7 +1022,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                       showOnlyPotentialDuplicates
                         ? 'bg-amber-600 text-white border-amber-600 hover:bg-amber-700'
                         : potentialDuplicateCount > 0
-                        ? 'bg-amber-50 night:bg-amber-100/90 dark:bg-amber-950/60 text-amber-800 night:text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/60'
+                        ? 'bg-amber-50 night:bg-amber-500/18 dark:bg-amber-950/60 text-amber-800 night:text-amber-200 dark:text-amber-200 border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/60'
                         : 'st-surface st-text-secondary st-border hover:opacity-90'
                     }`}
                   >
@@ -1064,7 +1064,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
               {directDownloadWarning && (
                 <div
                   role="alert"
-                  className="p-2.5 rounded-lg bg-amber-50 night:bg-amber-100/90 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 text-xs text-amber-900 night:text-amber-950 dark:text-amber-200 flex items-start justify-between gap-2"
+                  className="p-2.5 rounded-lg bg-amber-50 night:bg-amber-500/18 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 text-xs text-amber-900 night:text-amber-100 dark:text-amber-200 flex items-start justify-between gap-2"
                 >
                   <div className="flex items-start gap-2">
                     <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
@@ -1099,7 +1099,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowOnlyPotentialDuplicates(false)}
-                      className="mt-2 min-h-[38px] inline-flex items-center px-3.5 py-1.5 text-xs font-semibold text-[#0B5D3B] dark:text-emerald-300 st-surface border st-border rounded-lg hover:opacity-90"
+                      className="mt-2 min-h-[38px] inline-flex items-center px-3.5 py-1.5 text-xs font-semibold text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-300 st-surface border st-border rounded-lg hover:opacity-90"
                     >
                       Tampilkan Semua Baris
                     </button>
@@ -1128,7 +1128,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                         <th className="py-2.5 px-4 text-right w-44">Aksi</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 night:divide-[#e4d5b3] dark:divide-slate-700/70 text-sm">
+                    <tbody className="divide-y divide-slate-100 night:divide-amber-500/15 dark:divide-slate-700/70 text-sm">
                       {visibleRows.map((row, idx) => {
                         const rowKey = `${row.isLocalMigrasiOnly ? 'mig' : row.rowNumber}-${row.idSurat}-${idx}`;
                         const twinIds = potentialDuplicateMap.get(row);
@@ -1144,7 +1144,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                             className={
                               isPotentialDuplicate
                                 ? 'bg-amber-500/15 hover:bg-amber-500/20 border-l-4 border-l-amber-500 transition-colors'
-                                : 'hover:bg-slate-50/80 night:hover:bg-[#f5ecd5] dark:hover:bg-slate-800/60 transition-colors'
+                                : 'hover:bg-slate-50/80 night:hover:bg-amber-500/15 dark:hover:bg-slate-800/60 transition-colors'
                             }
                           >
                             <td className="py-3 px-4 text-center text-xs st-text-muted font-mono-tabular align-top">
@@ -1156,14 +1156,14 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                                   {row.idSurat}
                                 </span>
                                 {row.isLocalMigrasiOnly && (
-                                  <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded border bg-sky-50 night:bg-[#efe3c4] dark:bg-sky-950/40 text-sky-800 night:text-[#5c4b37] dark:text-sky-300 border-sky-200 night:border-[#d3c096] dark:border-sky-800">
+                                  <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded border bg-sky-50 night:bg-[#3a2414]/80 dark:bg-sky-950/40 text-sky-800 night:text-amber-200/85 dark:text-sky-300 border-sky-200 night:border-amber-500/30 dark:border-sky-800">
                                     Migrasi Lokal · Belum di Sheets
                                   </span>
                                 )}
                               </div>
                               {isPotentialDuplicate && (
                                 <div className="my-1 flex flex-wrap items-center gap-1.5">
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded border bg-amber-100 night:bg-amber-200/80 dark:bg-amber-950/80 text-amber-900 night:text-amber-950 dark:text-amber-200 border-amber-300 dark:border-amber-700">
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded border bg-amber-100 night:bg-amber-500/25 dark:bg-amber-950/80 text-amber-900 night:text-amber-100 dark:text-amber-200 border-amber-300 dark:border-amber-700">
                                     ⚠️ Berpotensi Ganda (Cek Baris Kembar)
                                   </span>
                                   {twinIds && twinIds.length > 0 && (
@@ -1236,7 +1236,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                                     }}
                                     className={`min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 border ${
                                       downloadCheck.ok
-                                        ? 'text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 night:bg-emerald-900/15 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border-emerald-200/80 dark:border-emerald-800/50'
+                                        ? 'text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-300 bg-emerald-50 night:bg-emerald-500/16 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border-emerald-200/80 dark:border-emerald-800/50'
                                         : 'text-slate-600 dark:text-slate-400 st-surface-muted border-slate-200 dark:border-slate-700 hover:bg-amber-50 hover:text-amber-800 hover:border-amber-300'
                                     } disabled:opacity-60`}
                                     title={
@@ -1288,7 +1288,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                                       downloadCheck,
                                     });
                                   }}
-                                  className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold st-text-primary st-surface border st-border hover:bg-slate-100 night:hover:bg-[#f2e6ca] dark:hover:bg-slate-800 rounded-md transition-colors whitespace-nowrap shrink-0"
+                                  className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold st-text-primary st-surface border st-border hover:bg-slate-100 night:hover:bg-amber-500/16 dark:hover:bg-slate-800 rounded-md transition-colors whitespace-nowrap shrink-0"
                                   title="Menu aksi baris (Buat SPD, Salin ke Editor, Hapus)"
                                 >
                                   <span>Aksi</span>
@@ -1308,7 +1308,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                     <button
                       type="button"
                       onClick={() => setVisibleRowCount((prev) => prev + TABLE_PAGE_SIZE)}
-                      className="min-h-[44px] px-4 py-2 text-xs font-semibold text-[#0B5D3B] dark:text-emerald-300 st-surface border rounded-lg hover:opacity-90 transition-colors"
+                      className="min-h-[44px] px-4 py-2 text-xs font-semibold text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-300 st-surface border rounded-lg hover:opacity-90 transition-colors"
                     >
                       Tampilkan {Math.min(TABLE_PAGE_SIZE, filteredRows.length - visibleRows.length)} Berikutnya
                     </button>
@@ -1337,7 +1337,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
           <div className="st-surface border st-border rounded-xl max-w-md w-full shadow-2xl overflow-hidden">
             <div className="px-5 py-4 border-b st-border st-surface-muted flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-lg bg-amber-100 night:bg-amber-200/70 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-lg bg-amber-100 night:bg-amber-500/20 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
                   <AlertTriangle className="w-5 h-5" />
                 </div>
                 <h3
@@ -1420,8 +1420,8 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
           aria-modal="true"
           aria-labelledby="delete-step2-title"
         >
-          <div className="bg-white night:bg-[#fff9ec] dark:bg-slate-900 border-2 border-red-400 dark:border-red-700 rounded-xl max-w-md w-full shadow-2xl overflow-hidden">
-            <div className="px-5 py-4 bg-red-50 night:bg-red-100/90 dark:bg-red-950/70 border-b border-red-200 dark:border-red-800/80 flex items-start justify-between gap-3">
+          <div className="bg-white night:bg-[#2a1a0e]/85 dark:bg-slate-900 border-2 border-red-400 dark:border-red-700 rounded-xl max-w-md w-full shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 bg-red-50 night:bg-red-500/22 dark:bg-red-950/70 border-b border-red-200 dark:border-red-800/80 flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-lg bg-red-600 text-white flex items-center justify-center shrink-0">
                   <AlertTriangle className="w-5 h-5" />
@@ -1440,7 +1440,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                     setDeleteConfirm(null);
                     setDeleteError(null);
                   }}
-                  className="p-1.5 rounded-md text-red-700 dark:text-red-300 hover:bg-red-200/60 dark:hover:bg-red-900/50 transition-colors"
+                  className="p-1.5 rounded-md text-red-700 night:text-red-300 dark:text-red-300 hover:bg-red-200/60 dark:hover:bg-red-900/50 transition-colors"
                   aria-label="Tutup dialog"
                 >
                   <X className="w-4 h-4" />
@@ -1449,28 +1449,28 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
             </div>
 
             <div className="p-5 space-y-3.5 text-sm">
-              <p className="text-red-900 night:text-red-950 dark:text-red-100 font-medium leading-relaxed">
+              <p className="text-red-900 night:text-red-200 dark:text-red-100 font-medium leading-relaxed">
                 Data yang dihapus dari Google Spreadsheet tidak dapat dikembalikan lagi. Pastikan ini memang data ganda.
               </p>
 
-              <div className="p-3 rounded-lg bg-red-50/70 night:bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-xs space-y-1">
+              <div className="p-3 rounded-lg bg-red-50/70 night:bg-red-500/15 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-xs space-y-1">
                 <div className="font-semibold text-red-900 dark:text-red-200 line-clamp-2">
                   {deleteConfirm.row.namaKegiatan || '-'}
                 </div>
-                <div className="font-mono-tabular text-red-700 dark:text-red-300">
+                <div className="font-mono-tabular text-red-700 night:text-red-300 dark:text-red-300">
                   ID Surat: {deleteConfirm.row.idSurat || '-'}
                 </div>
               </div>
 
               {deleteError && (
-                <div className="p-3 rounded-lg bg-red-100 dark:bg-red-950 border border-red-300 dark:border-red-700 text-xs text-red-800 dark:text-red-200 flex items-start gap-2">
+                <div className="p-3 rounded-lg bg-red-100 dark:bg-red-950 border border-red-300 dark:border-red-700 text-xs text-red-800 night:text-red-200 dark:text-red-200 flex items-start gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{deleteError}</span>
                 </div>
               )}
             </div>
 
-            <div className="px-5 py-3.5 bg-red-50/50 night:bg-red-50/80 dark:bg-red-950/40 border-t border-red-200 dark:border-red-800/70 flex items-center justify-end gap-2">
+            <div className="px-5 py-3.5 bg-red-50/50 night:bg-red-500/15 dark:bg-red-950/40 border-t border-red-200 dark:border-red-800/70 flex items-center justify-end gap-2">
               <button
                 type="button"
                 disabled={isDeletingRow}
@@ -1515,7 +1515,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
           <div className="st-surface border st-border rounded-xl max-w-lg w-full shadow-2xl overflow-hidden">
             <div className="px-5 py-4 border-b st-border st-surface-muted flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-lg bg-sky-100 night:bg-sky-200/70 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-lg bg-sky-100 night:bg-sky-500/22 dark:bg-sky-950/60 text-sky-700 night:text-sky-300 dark:text-sky-300 flex items-center justify-center shrink-0">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <h3
@@ -1623,15 +1623,15 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
           aria-modal="true"
           aria-labelledby="notdup-step2-title"
         >
-          <div className="bg-white night:bg-[#fff9ec] dark:bg-slate-900 border-2 border-amber-400 dark:border-amber-600 rounded-xl max-w-md w-full shadow-2xl overflow-hidden">
-            <div className="px-5 py-4 bg-amber-50 night:bg-amber-100/90 dark:bg-amber-950/70 border-b border-amber-200 dark:border-amber-800/80 flex items-start justify-between gap-3">
+          <div className="bg-white night:bg-[#2a1a0e]/85 dark:bg-slate-900 border-2 border-amber-400 dark:border-amber-600 rounded-xl max-w-md w-full shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 bg-amber-50 night:bg-amber-500/18 dark:bg-amber-950/70 border-b border-amber-200 dark:border-amber-800/80 flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-lg bg-amber-600 text-white flex items-center justify-center shrink-0">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <h3
                   id="notdup-step2-title"
-                  className="text-sm sm:text-base font-bold text-amber-950 dark:text-amber-100 leading-snug"
+                  className="text-sm sm:text-base font-bold text-amber-950 night:text-amber-100 dark:text-amber-100 leading-snug"
                 >
                   Peringatan Terakhir (2/2): Konfirmasi Data Sah!
                 </h3>
@@ -1652,12 +1652,12 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
             </div>
 
             <div className="p-5 space-y-3.5 text-sm">
-              <p className="text-amber-950 night:text-amber-950 dark:text-amber-100 font-medium leading-relaxed">
+              <p className="text-amber-950 night:text-amber-100 dark:text-amber-100 font-medium leading-relaxed">
                 PERHATIAN: Setelah disetujui, tanda peringatan 'Berpotensi Ganda' pada baris ini akan dihilangkan permanen dari daftar Tracking Sheets. Pastikan data ini memang benar-benar penugasan berbeda (bukan salah input ganda).
               </p>
 
-              <div className="p-3 rounded-lg bg-amber-50/70 night:bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs space-y-1">
-                <div className="font-semibold text-amber-950 dark:text-amber-200 line-clamp-2">
+              <div className="p-3 rounded-lg bg-amber-50/70 night:bg-amber-500/15 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs space-y-1">
+                <div className="font-semibold text-amber-950 night:text-amber-200 dark:text-amber-200 line-clamp-2">
                   {notDuplicateConfirm.row.namaKegiatan || '-'}
                 </div>
                 <div className="font-mono-tabular text-amber-800 dark:text-amber-300">
@@ -1666,14 +1666,14 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
               </div>
 
               {markNotDuplicateError && (
-                <div className="p-3 rounded-lg bg-red-100 dark:bg-red-950 border border-red-300 dark:border-red-700 text-xs text-red-800 dark:text-red-200 flex items-start gap-2">
+                <div className="p-3 rounded-lg bg-red-100 dark:bg-red-950 border border-red-300 dark:border-red-700 text-xs text-red-800 night:text-red-200 dark:text-red-200 flex items-start gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{markNotDuplicateError}</span>
                 </div>
               )}
             </div>
 
-            <div className="px-5 py-3.5 bg-amber-50/50 night:bg-amber-50/80 dark:bg-amber-950/40 border-t border-amber-200 dark:border-amber-800/70 flex items-center justify-end gap-2">
+            <div className="px-5 py-3.5 bg-amber-50/50 night:bg-amber-500/14 dark:bg-amber-950/40 border-t border-amber-200 dark:border-amber-800/70 flex items-center justify-end gap-2">
               <button
                 type="button"
                 disabled={isMarkingNotDuplicate}
@@ -1730,7 +1730,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                   setOpenMenu(null);
                   void handleDirectDownload(target.row, target.rowKey, 'docx');
                 }}
-                className="w-full px-3.5 py-2 text-xs font-medium st-text-primary hover:bg-sky-50 night:hover:bg-[#f2e6ca] dark:hover:bg-slate-800 flex items-center gap-2.5 transition-colors"
+                className="w-full px-3.5 py-2 text-xs font-medium st-text-primary hover:bg-sky-50 night:hover:bg-amber-500/16 dark:hover:bg-slate-800 flex items-center gap-2.5 transition-colors"
               >
                 <FileText className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
                 <span>Unduh Word (.docx)</span>
@@ -1743,9 +1743,9 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                   setOpenMenu(null);
                   void handleDirectDownload(target.row, target.rowKey, 'pdf');
                 }}
-                className="w-full px-3.5 py-2 text-xs font-medium st-text-primary hover:bg-emerald-50 night:hover:bg-[#f2e6ca] dark:hover:bg-slate-800 flex items-center gap-2.5 transition-colors"
+                className="w-full px-3.5 py-2 text-xs font-medium st-text-primary hover:bg-emerald-50 night:hover:bg-amber-500/16 dark:hover:bg-slate-800 flex items-center gap-2.5 transition-colors"
               >
-                <FileText className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400 shrink-0" />
+                <FileText className="w-3.5 h-3.5 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 shrink-0" />
                 <span>Unduh PDF (.pdf)</span>
               </button>
             </>
@@ -1760,7 +1760,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                     setOpenMenu(null);
                     onOpenSpd(draft);
                   }}
-                  className="w-full px-3.5 py-2 text-xs font-medium st-text-primary hover:bg-amber-50 night:hover:bg-[#f2e6ca] dark:hover:bg-slate-800 flex items-center gap-2.5 transition-colors"
+                  className="w-full px-3.5 py-2 text-xs font-medium st-text-primary hover:bg-amber-50 night:hover:bg-amber-500/16 dark:hover:bg-slate-800 flex items-center gap-2.5 transition-colors"
                 >
                   <Briefcase className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                   <span>Buat SPD</span>
@@ -1774,9 +1774,9 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                   setOpenMenu(null);
                   onLoadTrackedDraft(draft, !isAdminMode);
                 }}
-                className="w-full px-3.5 py-2 text-xs font-medium st-text-primary hover:bg-emerald-50 night:hover:bg-[#f2e6ca] dark:hover:bg-slate-800 flex items-center gap-2.5 transition-colors"
+                className="w-full px-3.5 py-2 text-xs font-medium st-text-primary hover:bg-emerald-50 night:hover:bg-amber-500/16 dark:hover:bg-slate-800 flex items-center gap-2.5 transition-colors"
               >
-                <FolderOpen className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400 shrink-0" />
+                <FolderOpen className="w-3.5 h-3.5 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 shrink-0" />
                 <span>{isAdminMode ? 'Buka di Editor' : 'Salin ke Editor'}</span>
               </button>
 
@@ -1790,7 +1790,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                     setMarkNotDuplicateError(null);
                     setNotDuplicateConfirm({ row: targetRow, step: 1 });
                   }}
-                  className="w-full px-3.5 py-2 text-xs font-medium text-sky-700 dark:text-sky-300 hover:bg-sky-50 night:hover:bg-[#f2e6ca] dark:hover:bg-slate-800 flex items-center gap-2.5 transition-colors"
+                  className="w-full px-3.5 py-2 text-xs font-medium text-sky-700 night:text-sky-300 dark:text-sky-300 hover:bg-sky-50 night:hover:bg-amber-500/16 dark:hover:bg-slate-800 flex items-center gap-2.5 transition-colors"
                 >
                   <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                   <span>Bukan Data Ganda</span>
@@ -1809,7 +1809,7 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                       setDeleteError(null);
                       setDeleteConfirm({ row: targetRow, step: 1 });
                     }}
-                    className="w-full px-3.5 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 night:hover:bg-red-100/80 dark:hover:bg-red-950/50 flex items-center gap-2.5 transition-colors"
+                    className="w-full px-3.5 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 night:hover:bg-red-500/25 dark:hover:bg-red-950/50 flex items-center gap-2.5 transition-colors"
                   >
                     <Trash2 className="w-3.5 h-3.5 shrink-0" />
                     <span>Hapus</span>

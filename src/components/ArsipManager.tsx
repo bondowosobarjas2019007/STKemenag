@@ -143,7 +143,7 @@ export const ArsipManager: React.FC<ArsipManagerProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1 p-1 bg-slate-200/70 night:bg-[#e7d8b4] dark:bg-slate-800 rounded-lg overflow-x-auto">
+              <div className="flex items-center gap-1 p-1 bg-slate-200/70 night:bg-[#442a17]/85 dark:bg-slate-800 rounded-lg overflow-x-auto">
                 {(
                   [
                     ['semua', 'Semua Status'],
@@ -166,7 +166,7 @@ export const ArsipManager: React.FC<ArsipManagerProps> = ({
                 ))}
               </div>
 
-              <div className="flex items-center gap-1 p-1 bg-slate-200/70 night:bg-[#e7d8b4] dark:bg-slate-800 rounded-lg overflow-x-auto">
+              <div className="flex items-center gap-1 p-1 bg-slate-200/70 night:bg-[#442a17]/85 dark:bg-slate-800 rounded-lg overflow-x-auto">
                 {(
                   [
                     ['semua', 'Semua'],
@@ -220,7 +220,7 @@ export const ArsipManager: React.FC<ArsipManagerProps> = ({
           </div>
         ) : (
           <>
-            <div className="divide-y divide-slate-100 night:divide-[#e4d5b3] dark:divide-slate-700/70">
+            <div className="divide-y divide-slate-100 night:divide-amber-500/15 dark:divide-slate-700/70">
               {visibleItems.map((item) => {
                 const validPegawai = item.data.pegawaiList.filter(
                   (p) => p.nama.trim() || p.nip.trim()
@@ -243,7 +243,7 @@ export const ArsipManager: React.FC<ArsipManagerProps> = ({
                 return (
                   <div
                     key={item.id}
-                    className={`px-4 sm:px-5 py-4 flex justify-between gap-3 hover:bg-slate-50/70 night:hover:bg-[#f5ecd5] dark:hover:bg-slate-800/60 transition-colors ${
+                    className={`px-4 sm:px-5 py-4 flex justify-between gap-3 hover:bg-slate-50/70 night:hover:bg-amber-500/15 dark:hover:bg-slate-800/60 transition-colors ${
                       isMobileLayout
                         ? 'flex-col'
                         : 'flex-col md:flex-row md:items-center gap-4'
@@ -254,14 +254,14 @@ export const ArsipManager: React.FC<ArsipManagerProps> = ({
                         <span
                           className={`px-2 py-0.5 text-[11px] font-semibold rounded-md border ${
                             isTercatat
-                              ? 'bg-emerald-50 night:bg-emerald-900/15 dark:bg-emerald-950/50 text-[#0B5D3B] dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                              : 'bg-amber-50 night:bg-amber-900/15 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                              ? 'bg-emerald-50 night:bg-emerald-500/16 dark:bg-emerald-950/50 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                              : 'bg-amber-50 night:bg-amber-500/15 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
                           }`}
                         >
                           {isTercatat ? 'Tercatat' : 'Draft'}
                         </span>
                         {isMigrasi && (
-                          <span className="px-2 py-0.5 text-[11px] font-medium rounded-md border bg-sky-50 night:bg-[#efe3c4] dark:bg-sky-950/40 text-sky-800 night:text-[#5c4b37] dark:text-sky-300 border-sky-200 night:border-[#d3c096] dark:border-sky-800">
+                          <span className="px-2 py-0.5 text-[11px] font-medium rounded-md border bg-sky-50 night:bg-[#3a2414]/80 dark:bg-sky-950/40 text-sky-800 night:text-amber-200/85 dark:text-sky-300 border-sky-200 night:border-amber-500/30 dark:border-sky-800">
                             Migrasi 2026
                           </span>
                         )}
@@ -293,7 +293,7 @@ export const ArsipManager: React.FC<ArsipManagerProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenSpd(item.data)}
-                          className="min-h-[44px] flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 night:bg-emerald-900/15 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border border-emerald-200 dark:border-emerald-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                          className="min-h-[44px] flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-300 bg-emerald-50 night:bg-emerald-500/16 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border border-emerald-200 dark:border-emerald-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
                           title="Buat Surat Perjalanan Dinas (SPD) dari data surat ini"
                         >
                           <Briefcase className="w-3.5 h-3.5" />
@@ -327,7 +327,7 @@ export const ArsipManager: React.FC<ArsipManagerProps> = ({
                 <button
                   type="button"
                   onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
-                  className="min-h-[44px] px-4 py-2 text-xs font-semibold text-[#0B5D3B] dark:text-emerald-300 st-surface border rounded-lg hover:opacity-90 transition-colors"
+                  className="min-h-[44px] px-4 py-2 text-xs font-semibold text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-300 st-surface border rounded-lg hover:opacity-90 transition-colors"
                 >
                   Tampilkan {Math.min(PAGE_SIZE, filtered.length - visibleItems.length)} Berikutnya
                 </button>

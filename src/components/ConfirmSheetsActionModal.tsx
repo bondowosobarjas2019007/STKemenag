@@ -49,9 +49,9 @@ export const SheetsAuthPromptModal: React.FC<SheetsAuthPromptModalProps> = ({
             : 'max-w-md border rounded-xl shadow-xl'
         }`}
       >
-        <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b st-border bg-emerald-50/50 night:bg-[#f5ecd5] dark:bg-emerald-950/35 shrink-0">
+        <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b st-border bg-emerald-50/50 night:bg-[#322013]/75 dark:bg-emerald-950/35 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <FileSpreadsheet className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-400 shrink-0" />
+            <FileSpreadsheet className="w-4 h-4 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 shrink-0" />
             <h2 className="text-sm font-semibold st-text-primary truncate">
               {pendingActionLabel
                 ? `Hubungkan Sheets untuk ${pendingActionLabel}`
@@ -80,7 +80,7 @@ export const SheetsAuthPromptModal: React.FC<SheetsAuthPromptModalProps> = ({
             </span>
             .
           </p>
-          <div className="p-3 bg-amber-50 night:bg-[#f5ecd5] dark:bg-amber-950/35 border border-amber-200 dark:border-amber-700/60 rounded-lg text-amber-900 night:text-[#4e4234] dark:text-amber-200">
+          <div className="p-3 bg-amber-50 night:bg-[#322013]/75 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-700/60 rounded-lg text-amber-900 night:text-amber-100/90 dark:text-amber-200">
             Jembatan otomatis (<code>APPS_SCRIPT_WEBHOOK_URL</code>) belum aktif di server. Jika Anda adalah pemilik (<strong>bondowosobarjas2019.007@gmail.com</strong>), masuk dengan Google untuk menyinkronkan langsung, atau aktifkan Bridge Apps Script di menu Tracking Sheets.
           </div>
           <div className="pt-1 flex justify-center">
@@ -108,7 +108,7 @@ export const SheetsAuthPromptModal: React.FC<SheetsAuthPromptModalProps> = ({
                 onClose();
                 onOpenTrackingTab();
               }}
-              className="min-h-[44px] px-3 py-2 text-xs font-medium text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 night:bg-emerald-900/15 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 rounded-lg"
+              className="min-h-[44px] px-3 py-2 text-xs font-medium text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-300 bg-emerald-50 night:bg-emerald-500/16 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 rounded-lg"
             >
               Pengaturan Tracking Sheets
             </button>
@@ -168,7 +168,7 @@ export const ConfirmDownloadSheetsModal: React.FC<
       aria-labelledby="confirm-download-sheets-title"
     >
       <div className="w-full max-w-md st-surface border st-border rounded-xl shadow-2xl overflow-hidden flex flex-col">
-        <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b st-border bg-amber-50/80 night:bg-[#f5ecd5] dark:bg-amber-950/35 shrink-0">
+        <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b st-border bg-amber-50/80 night:bg-[#322013]/75 dark:bg-amber-950/35 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <h2
@@ -201,7 +201,7 @@ export const ConfirmDownloadSheetsModal: React.FC<
             </div>
             <div className="flex items-center justify-between gap-2 text-[11px]">
               <span className="st-text-muted">Target Buku Kendali:</span>
-              <span className="font-mono-tabular font-semibold text-[#0B5D3B] dark:text-emerald-400">
+              <span className="font-mono-tabular font-semibold text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400">
                 Google Sheets · Tahun {targetYear}
               </span>
             </div>
@@ -216,7 +216,7 @@ export const ConfirmDownloadSheetsModal: React.FC<
           </div>
 
           {errorMessage && (
-            <div className="p-3 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 night:bg-red-100/80 dark:bg-red-950/50 text-red-800 night:text-red-950 dark:text-red-200 space-y-1">
+            <div className="p-3 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 night:bg-red-500/20 dark:bg-red-950/50 text-red-800 night:text-red-200 dark:text-red-200 space-y-1">
               <div className="font-semibold">
                 Gagal Mencatat ke Google Spreadsheet
               </div>
@@ -247,7 +247,7 @@ export const ConfirmDownloadSheetsModal: React.FC<
               type="button"
               disabled={isBusy}
               onClick={onForceDownloadOnly}
-              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-amber-900 dark:text-amber-200 bg-amber-100 night:bg-amber-200/70 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 rounded-lg hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
+              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-amber-900 night:text-amber-200 dark:text-amber-200 bg-amber-100 night:bg-amber-500/20 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 rounded-lg hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5 shrink-0" />
               Tetap Unduh File Saja
@@ -334,7 +334,7 @@ export const DuplicateSuratWarningModal: React.FC<
       aria-labelledby="duplicate-surat-title"
     >
       <div className="w-full max-w-lg st-surface border st-border rounded-xl shadow-2xl overflow-hidden flex flex-col">
-        <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b st-border bg-amber-50/90 night:bg-[#f5ecd5] dark:bg-amber-950/40 shrink-0">
+        <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b st-border bg-amber-50/90 night:bg-[#322013]/75 dark:bg-amber-950/40 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <CopyCheck className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <h2
@@ -423,7 +423,7 @@ export const DuplicateSuratWarningModal: React.FC<
           </div>
 
           {errorMessage && (
-            <div className="p-3 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-200 text-[11px]">
+            <div className="p-3 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 text-red-700 night:text-red-200 dark:text-red-200 text-[11px]">
               {errorMessage}
             </div>
           )}
@@ -463,7 +463,7 @@ export const DuplicateSuratWarningModal: React.FC<
               type="button"
               disabled={isBusy}
               onClick={onDownloadOnly}
-              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-[#0B5D3B] dark:text-emerald-300 st-surface border st-border rounded-lg hover:opacity-90 disabled:opacity-60"
+              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-300 st-surface border st-border rounded-lg hover:opacity-90 disabled:opacity-60"
             >
               {busyAction === 'download_only' ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />

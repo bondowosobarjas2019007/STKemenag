@@ -32,7 +32,7 @@ export const PERSONEL_KATEGORI_META: Record<
     shortLabel: 'ASN Kemenag',
     formLabel: 'ASN Kemenag Jember',
     badgeClass:
-      'bg-emerald-50 night:bg-emerald-900/20 dark:bg-emerald-950/60 text-[#0B5D3B] night:text-[#0B5D3B] dark:text-emerald-300 border-emerald-200 night:border-emerald-700/40 dark:border-emerald-800',
+      'bg-emerald-50 night:bg-emerald-500/20 dark:bg-emerald-950/60 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-300 border-emerald-200 night:border-emerald-400/35 dark:border-emerald-800',
   },
   NON_ASN_KEMENAG: {
     id: 'NON_ASN_KEMENAG',
@@ -40,7 +40,7 @@ export const PERSONEL_KATEGORI_META: Record<
     shortLabel: 'Non-ASN Kemenag',
     formLabel: 'Non-ASN Kemenag Jember',
     badgeClass:
-      'bg-sky-50 night:bg-sky-100/80 dark:bg-sky-950/60 text-sky-800 night:text-sky-900 dark:text-sky-300 border-sky-200 night:border-sky-400/50 dark:border-sky-800',
+      'bg-sky-50 night:bg-sky-500/20 dark:bg-sky-950/60 text-sky-800 night:text-sky-200 dark:text-sky-300 border-sky-200 night:border-sky-400/50 dark:border-sky-800',
   },
   NON_KEMENAG: {
     id: 'NON_KEMENAG',
@@ -48,7 +48,7 @@ export const PERSONEL_KATEGORI_META: Record<
     shortLabel: 'Non-Kemenag',
     formLabel: 'Non-Kemenag / Eksternal',
     badgeClass:
-      'bg-amber-50 night:bg-amber-100/80 dark:bg-amber-950/60 text-amber-800 night:text-amber-900 dark:text-amber-300 border-amber-200 night:border-amber-400/60 dark:border-amber-800',
+      'bg-amber-50 night:bg-amber-500/16 dark:bg-amber-950/60 text-amber-800 night:text-amber-200 dark:text-amber-300 border-amber-200 night:border-amber-400/50 dark:border-amber-800',
   },
 };
 

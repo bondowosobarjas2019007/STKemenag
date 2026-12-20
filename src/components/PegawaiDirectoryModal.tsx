@@ -226,7 +226,7 @@ export const PegawaiDirectoryModal: React.FC<PegawaiDirectoryModalProps> = ({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto divide-y divide-slate-100 night:divide-[#e4d5b3] dark:divide-slate-700/70">
+        <div className="flex-1 overflow-y-auto divide-y divide-slate-100 night:divide-amber-500/15 dark:divide-slate-700/70">
           {filtered.length === 0 ? (
             <div className="py-10 px-5 text-center space-y-3">
               <p className="text-sm st-text-muted">
@@ -276,9 +276,9 @@ export const PegawaiDirectoryModal: React.FC<PegawaiDirectoryModalProps> = ({
                 return (
                   <div
                     key={peg.id}
-                    className={`px-4 sm:px-5 py-3 transition-colors hover:bg-slate-50 night:hover:bg-[#f5ecd5] dark:hover:bg-slate-800/60 ${
+                    className={`px-4 sm:px-5 py-3 transition-colors hover:bg-slate-50 night:hover:bg-amber-500/15 dark:hover:bg-slate-800/60 ${
                       isChecked
-                        ? 'bg-emerald-50/60 night:bg-emerald-900/15 dark:bg-emerald-950/40'
+                        ? 'bg-emerald-50/60 night:bg-emerald-500/16 dark:bg-emerald-950/40'
                         : ''
                     }`}
                   >
@@ -305,7 +305,7 @@ export const PegawaiDirectoryModal: React.FC<PegawaiDirectoryModalProps> = ({
                             {katMeta.label}
                           </span>
                           {isAlreadyAdded && (
-                            <span className="text-[11px] text-[#0B5D3B] dark:text-emerald-400 font-medium">
+                            <span className="text-[11px] text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 font-medium">
                               · Sudah di daftar
                             </span>
                           )}
@@ -402,7 +402,7 @@ export const PegawaiDirectoryModal: React.FC<PegawaiDirectoryModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setVisibleLimit((prev) => prev + 60)}
-                    className="min-h-[44px] px-4 py-2 text-xs font-medium text-[#0B5D3B] dark:text-emerald-400 st-surface border rounded-lg hover:opacity-90 transition-colors"
+                    className="min-h-[44px] px-4 py-2 text-xs font-medium text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 st-surface border rounded-lg hover:opacity-90 transition-colors"
                   >
                     Tampilkan lebih banyak ({filtered.length - visibleLimit} lagi)
                   </button>
@@ -427,7 +427,7 @@ export const PegawaiDirectoryModal: React.FC<PegawaiDirectoryModalProps> = ({
                   onClose();
                   onRequestManualAdd(prefill, kat);
                 }}
-                className="text-xs font-medium text-[#0B5D3B] dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
+                className="text-xs font-medium text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 Input Manual Baru

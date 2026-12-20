@@ -51,7 +51,7 @@ function IslamicStarCorner({ className = '' }: { className?: string }) {
   );
 }
 
-export function SplashScreen({ durationMs = 5000, onFinish }: SplashScreenProps) {
+export function SplashScreen({ durationMs = 2500, onFinish }: SplashScreenProps) {
   const [progress, setProgress] = useState(0);
   const [remainingSeconds, setRemainingSeconds] = useState(durationMs / 1000);
   const [isExiting, setIsExiting] = useState(false);
@@ -246,7 +246,7 @@ export function SplashScreen({ durationMs = 5000, onFinish }: SplashScreenProps)
         </p>
       </div>
 
-      {/* BAGIAN BAWAH: PROGRESS BAR & HITUNG MUNDUR 5.0s -> 0.0s */}
+      {/* BAGIAN BAWAH: PROGRESS BAR & HITUNG MUNDUR 2.5s -> 0.0s */}
       <div className="relative z-10 w-full max-w-md space-y-2.5 splash-fade-up" style={{ animationDelay: '320ms' }}>
         <div className="flex items-center justify-between gap-3 text-xs">
           <span className="font-medium text-emerald-100/95 truncate">

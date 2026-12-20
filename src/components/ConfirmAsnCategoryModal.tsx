@@ -47,7 +47,7 @@ export const ConfirmAsnCategoryModal: React.FC<
       <div className="w-full max-w-md st-surface border st-border rounded-xl shadow-2xl overflow-hidden flex flex-col">
         {step === 1 ? (
           <>
-            <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b st-border bg-amber-50/90 night:bg-[#f5ecd5] dark:bg-amber-950/40 shrink-0">
+            <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b st-border bg-amber-50/90 night:bg-[#322013]/75 dark:bg-amber-950/40 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
                 <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                 <h2
@@ -116,7 +116,7 @@ export const ConfirmAsnCategoryModal: React.FC<
           </>
         ) : (
           <>
-            <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-red-200 dark:border-red-800/80 bg-red-50 night:bg-red-100/80 dark:bg-red-950/50 shrink-0">
+            <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-red-200 dark:border-red-800/80 bg-red-50 night:bg-red-500/20 dark:bg-red-950/50 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
                 <ShieldAlert className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
                 <h2
@@ -129,7 +129,7 @@ export const ConfirmAsnCategoryModal: React.FC<
               <button
                 type="button"
                 onClick={onCancel}
-                className="min-w-[38px] min-h-[38px] inline-flex items-center justify-center text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/50 rounded-lg shrink-0"
+                className="min-w-[38px] min-h-[38px] inline-flex items-center justify-center text-red-700 night:text-red-300 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/50 rounded-lg shrink-0"
                 aria-label="Tutup dialog"
               >
                 <X className="w-4 h-4" />
@@ -137,7 +137,7 @@ export const ConfirmAsnCategoryModal: React.FC<
             </div>
 
             <div className="px-4 sm:px-5 py-4 text-xs st-text-secondary space-y-3 leading-relaxed">
-              <div className="p-3 rounded-lg border border-red-300 dark:border-red-800 bg-red-50/90 night:bg-red-100/70 dark:bg-red-950/40 text-red-900 dark:text-red-200 font-medium">
+              <div className="p-3 rounded-lg border border-red-300 dark:border-red-800 bg-red-50/90 night:bg-red-500/18 dark:bg-red-950/40 text-red-900 dark:text-red-200 font-medium">
                 PERHATIAN: Status orang ini akan dikunci sebagai ASN Kemenag
                 Jember di seluruh pencarian Surat Tugas berikutnya. Pastikan
                 bukan pegawai honorer Non-ASN atau pihak luar instansi.

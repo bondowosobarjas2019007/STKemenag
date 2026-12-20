@@ -6,13 +6,19 @@ import {
   ChevronDown,
   ChevronUp,
   Crown,
+  Database,
   Eye,
   FilePenLine,
   FileSpreadsheet,
+  FolderArchive,
   LogOut,
   Menu,
   Monitor,
+  MousePointer2,
+  Pin,
+  PinOff,
   Plus,
+  Power,
   RotateCcw,
   Save,
   Search,
@@ -40,14 +46,20 @@ import {
   ExportFormat,
 } from './components/DownloadSplitButton';
 import { GoogleSignInButton } from './components/GoogleSignInButton';
+import { LiveWibClock } from './components/LiveWibClock';
 import { LogoStKemenagSvg, SafeLogoImage } from './components/OfficialLogos';
 import { PegawaiDirectoryModal } from './components/PegawaiDirectoryModal';
 import { DukImportMode, PegawaiManager } from './components/PegawaiManager';
+import { PowerOffConfirmModal } from './components/PowerOffConfirmModal';
 import {
   PersonelCategoryMenu,
   PersonelCategoryTrigger,
 } from './components/PersonelCategorySwitcher';
-import { SpdGeneratorModal } from './components/SpdGeneratorModal';
+import {
+  SavedSpdHistoryRecord,
+  SpdAlreadyExistsModal,
+} from './components/SpdAlreadyExistsModal';
+import { SpdGeneratorModal, SpdPagePair } from './components/SpdGeneratorModal';
 import { SplashScreen } from './components/SplashScreen';
 import { SuratPreview } from './components/SuratPreview';
 import {
@@ -56,6 +68,12 @@ import {
   ThemeMode,
   ThemeSwitcher,
 } from './components/ThemeSwitcher';
+import {
+  isFinePointerDevice,
+  readInitialCustomCursorEnabled,
+  ThemeCursor,
+  writeCustomCursorEnabled,
+} from './components/ThemeCursor';
 import { TrackingSheetsManager } from './components/TrackingSheetsManager';
 import { useViewport, ViewportMode } from './contexts/ViewportContext';
 import {
@@ -69,6 +87,7 @@ import {
 import {
   appendSuratToYearSheet,
   checkExistingRecordRow,
+  CheckScheduleConflictsOptions,
   deleteSuratRowDirect,
   deleteSuratViaBridge,
   DuplicateSuratMatch,
@@ -118,6 +137,7 @@ import {
 } from './types/surat';
 import { exportSuratTugasDocx } from './utils/exportDocx';
 import { exportSuratTugasPdf } from './utils/exportPdf';
+import { exportSpdDocx, exportSpdPdf } from './utils/exportSpd';
 import {
   buildMigrasiArsipEntries,
   getMigrasiSuratDataset,
@@ -153,7 +173,74 @@ const STORAGE_KEYS = {
   ARSIP: 'situgas_kemenag_jember_arsip_v1',
   SHEETS_ID: 'situgas_kemenag_jember_sheets_id_v1',
   BRIDGE_URL: 'situgas_kemenag_jember_bridge_url_v1',
+  SPD_HISTORY: 'stkemenag_spd_history_v1',
 };
+
+function loadSpdHistoryRecords(): SavedSpdHistoryRecord[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.SPD_HISTORY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveSpdHistoryRecords(records: SavedSpdHistoryRecord[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.SPD_HISTORY, JSON.stringify(records));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function findSavedSpdForSurat(
+  targetSurat: SuratTugasData,
+  records: SavedSpdHistoryRecord[]
+): SavedSpdHistoryRecord | null {
+  const targetId = (targetSurat.id || '').trim();
+  if (targetId) {
+    const byId = records.find((r) => r.parentIdSurat === targetId);
+    if (byId) return byId;
+  }
+  const targetNomor = (targetSurat.nomorSurat || '').trim().toLowerCase();
+  const targetKeg = (targetSurat.namaKegiatan || '').trim().toLowerCase();
+  const targetMulai = (targetSurat.tanggalMulai || '').trim();
+  if (targetNomor && targetNomor !== '-' && targetMulai) {
+    const byNomor = records.find(
+      (r) =>
+        (r.nomorSuratInduk || '').trim().toLowerCase() === targetNomor &&
+        (r.tanggalMulai || '').trim() === targetMulai
+    );
+    if (byNomor) return byNomor;
+  }
+  if (targetKeg && targetMulai) {
+    const byKeg = records.find(
+      (r) =>
+        (r.namaKegiatan || '').trim().toLowerCase() === targetKeg &&
+        (r.tanggalMulai || '').trim() === targetMulai &&
+        (r.tanggalSelesai || '').trim() === (targetSurat.tanggalSelesai || '').trim()
+    );
+    if (byKeg) return byKeg;
+  }
+  return null;
+}
+
+function buildSpdPdfFileName(spd: SpdFormData): string {
+  const leaderName = spd.pegawaiList[0]?.nama || 'Pegawai';
+  const cleanLeader = leaderName
+    .replace(/[^a-zA-Z0-9_\s-]/g, '')
+    .trim()
+    .replace(/\s+/g, '_');
+  const suffix =
+    spd.formatMode === 'gabung' && spd.pegawaiList.length > 1
+      ? '_DKK'
+      : spd.formatMode === 'per_file' && spd.pegawaiList.length > 1
+        ? `_${spd.pegawaiList.length}_Pegawai`
+        : '';
+  return `SPD_${cleanLeader}${suffix}_(${spd.tanggalBerangkat}).pdf`;
+}
 
 function isSuratReadyForTracking(data: SuratTugasData): boolean {
   const hasKegiatan = Boolean(
@@ -338,6 +425,22 @@ export default function App() {
   >(null);
   const [duplicateError, setDuplicateError] = useState<string | null>(null);
   const [spdModalSurat, setSpdModalSurat] = useState<SuratTugasData | null>(null);
+  const [spdEditInitialData, setSpdEditInitialData] = useState<SpdFormData | null>(
+    null
+  );
+  const [spdHistory, setSpdHistory] = useState<SavedSpdHistoryRecord[]>(() =>
+    loadSpdHistoryRecords()
+  );
+  const [spdExistsModal, setSpdExistsModal] = useState<{
+    surat: SuratTugasData;
+    record: SavedSpdHistoryRecord;
+  } | null>(null);
+  const [spdRedownloadBusy, setSpdRedownloadBusy] = useState<'docx' | 'pdf' | null>(
+    null
+  );
+  const [directSpdPdfTarget, setDirectSpdPdfTarget] = useState<SpdFormData | null>(
+    null
+  );
   const [scheduleConflicts, setScheduleConflicts] = useState<ScheduleConflict[]>([]);
   const [pendingProceedAction, setPendingProceedAction] = useState<(() => void) | null>(null);
   const latestSuratRef = useRef<SuratTugasData>(surat);
@@ -414,10 +517,61 @@ export default function App() {
   } = useViewport();
 
   const [themeMode, setThemeMode] = useState<ThemeMode>(readInitialThemeMode);
+  const [customCursorEnabled, setCustomCursorEnabled] = useState<boolean>(() =>
+    readInitialCustomCursorEnabled()
+  );
+  const [hasFinePointer, setHasFinePointer] = useState<boolean>(() =>
+    isFinePointerDevice()
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(pointer: fine)');
+    const handlePointerChange = (e: MediaQueryListEvent) =>
+      setHasFinePointer(e.matches);
+    setHasFinePointer(mq.matches);
+    if (mq.addEventListener) {
+      mq.addEventListener('change', handlePointerChange);
+      return () => mq.removeEventListener('change', handlePointerChange);
+    }
+    mq.addListener(handlePointerChange);
+    return () => mq.removeListener(handlePointerChange);
+  }, []);
   const [roleMenuOpen, setRoleMenuOpen] = useState<boolean>(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+  const [sidebarHovered, setSidebarHovered] = useState<boolean>(false);
+  const [sidebarPinned, setSidebarPinned] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('stkemenag_sidebar_pinned') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [powerModalOpen, setPowerModalOpen] = useState<boolean>(false);
+  const sidebarExpanded = sidebarPinned || sidebarHovered;
   const roleMenuRef = useRef<HTMLDivElement | null>(null);
   const adminWelcomedEmailRef = useRef<string | null>(null);
+
+  const handleToggleSidebarPin = () => {
+    setSidebarPinned((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('stkemenag_sidebar_pinned', String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const handleConfirmPowerOff = async () => {
+    setPowerModalOpen(false);
+    setRoleMenuOpen(false);
+    setMobileMenuOpen(false);
+    if (isAdminMode) {
+      await handleGoogleLogout();
+    }
+    setShowSplash(true);
+  };
 
   const isOwner = isOwnerAccount(googleUser?.email) || isAdminEmail(googleUser?.email);
   const isAdminMode = isOwner && !needsAuth;
@@ -1547,14 +1701,19 @@ export default function App() {
 
   // Check schedule conflicts across sheet rows, local archive, and 2026 migration (Anti SPJ Ganda)
   const checkConflictsAndProceed = useCallback(
-    (targetSurat: SuratTugasData, onProceed: () => void) => {
+    (
+      targetSurat: SuratTugasData,
+      onProceed: () => void,
+      options?: CheckScheduleConflictsOptions
+    ) => {
       const targetYear = getTargetYearForSurat(targetSurat);
       const extraMigrasi = targetYear === '2026' ? migrasiSt2026Items : [];
       const conflicts = findScheduleConflictsAcrossSources(
         targetSurat,
         sheetRows,
         arsipList,
-        extraMigrasi
+        extraMigrasi,
+        options
       );
       if (conflicts.length > 0) {
         setScheduleConflicts(conflicts);
@@ -1576,6 +1735,31 @@ export default function App() {
     });
   };
 
+  const handleSpdExported = useCallback(
+    (parentSurat: SuratTugasData, spd: SpdFormData, format: 'docx' | 'pdf') => {
+      const entry: SavedSpdHistoryRecord = {
+        parentIdSurat: parentSurat.id,
+        nomorSuratInduk: parentSurat.nomorSurat || '',
+        namaKegiatan: parentSurat.namaKegiatan || spd.maksudPerjalanan || '',
+        tanggalMulai: parentSurat.tanggalMulai || spd.tanggalBerangkat || '',
+        tanggalSelesai: parentSurat.tanggalSelesai || spd.tanggalKembali || '',
+        savedAt: new Date().toISOString(),
+        lastFormat: format,
+        spd: {
+          ...spd,
+          pegawaiList: (spd.pegawaiList || []).map((p) => ({ ...p })),
+        },
+      };
+      setSpdHistory((prev) => {
+        const filtered = prev.filter((r) => r.parentIdSurat !== entry.parentIdSurat);
+        const next = [entry, ...filtered].slice(0, 150);
+        saveSpdHistoryRecords(next);
+        return next;
+      });
+    },
+    []
+  );
+
   const handleOpenSpd = useCallback(
     (targetSurat: SuratTugasData) => {
       if (targetSurat.pegawaiList.length === 0) {
@@ -1584,11 +1768,94 @@ export default function App() {
         );
         return;
       }
-      checkConflictsAndProceed(targetSurat, () => {
-        setSpdModalSurat(targetSurat);
-      });
+
+      // Jika SPD untuk surat induk ini sudah pernah dibuat, langsung tampilkan dialog pilihan
+      // tanpa memunculkan false alarm bentrok jadwal
+      const existingSpd = findSavedSpdForSurat(targetSurat, spdHistory);
+      if (existingSpd) {
+        setSpdExistsModal({ surat: targetSurat, record: existingSpd });
+        return;
+      }
+
+      checkConflictsAndProceed(
+        targetSurat,
+        () => {
+          setSpdEditInitialData(null);
+          setSpdModalSurat(targetSurat);
+        },
+        {
+          isSpdFlow: true,
+          excludeIds: [targetSurat.id],
+          skipSameActivityAndDates: true,
+        }
+      );
     },
-    [checkConflictsAndProceed, showToast]
+    [checkConflictsAndProceed, showToast, spdHistory]
+  );
+
+  const handleRedownloadSpdDocx = useCallback(
+    async (record: SavedSpdHistoryRecord) => {
+      if (spdRedownloadBusy) return;
+      setSpdRedownloadBusy('docx');
+      try {
+        await exportSpdDocx(record.spd);
+        setSpdExistsModal(null);
+        showToast(
+          'SPD (.docx) berhasil diunduh ulang tanpa menambahkan baris baru ke Google Sheets.'
+        );
+      } catch (err) {
+        showToast(
+          err instanceof Error
+            ? err.message
+            : 'Gagal mengunduh ulang SPD (.docx)'
+        );
+      } finally {
+        setSpdRedownloadBusy(null);
+      }
+    },
+    [spdRedownloadBusy, showToast]
+  );
+
+  const handleRedownloadSpdPdf = useCallback(
+    async (record: SavedSpdHistoryRecord) => {
+      if (spdRedownloadBusy) return;
+      setSpdRedownloadBusy('pdf');
+      setDirectSpdPdfTarget({
+        ...record.spd,
+        pegawaiList: (record.spd.pegawaiList || []).map((p) => ({ ...p })),
+      });
+      try {
+        for (let attempt = 0; attempt < 30; attempt++) {
+          await new Promise<void>((resolve) => {
+            window.requestAnimationFrame(() => resolve());
+          });
+          const hostEl = document.getElementById('spd-redownload-pdf-host');
+          if (hostEl && hostEl.querySelectorAll('.spd-page-a4').length > 0) {
+            break;
+          }
+        }
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 60));
+        const hostEl = document.getElementById('spd-redownload-pdf-host');
+        if (!hostEl) {
+          throw new Error('Wadah pratinjau PDF SPD belum siap.');
+        }
+        await exportSpdPdf(hostEl, buildSpdPdfFileName(record.spd));
+        setSpdExistsModal(null);
+        showToast(
+          'SPD (.pdf) berhasil diunduh ulang tanpa menambahkan baris baru ke Google Sheets.'
+        );
+      } catch (err) {
+        showToast(
+          err instanceof Error
+            ? err.message
+            : 'Gagal mengunduh ulang SPD (.pdf)'
+        );
+      } finally {
+        setDirectSpdPdfTarget(null);
+        setSpdRedownloadBusy(null);
+      }
+    },
+    [spdRedownloadBusy, showToast]
   );
 
   const handleAutoSyncSpd = useCallback(
@@ -2209,7 +2476,7 @@ export default function App() {
           title="Pengeditan disimpan sebagai Draft lokal. Hubungkan Jembatan Apps Script atau login Admin untuk mencatat ke Google Sheets saat unduh."
           className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-full border st-surface-muted st-text-secondary hover:opacity-90 transition-colors whitespace-nowrap shrink-0"
         >
-          <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
+          <span className="w-1.5 h-1.5 rounded-full bg-slate-400 night:bg-amber-400/70 shrink-0" />
           Mode Draft Lokal
         </button>
       );
@@ -2221,7 +2488,7 @@ export default function App() {
         title={`Perubahan disimpan ke Draft lokal. Data dikirim ke Google Sheets (Sheet ${getTargetYearForSurat(
           surat
         )}) hanya saat Unduh dikonfirmasi.`}
-        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-full border bg-emerald-50 night:bg-emerald-900/15 dark:bg-emerald-950/50 text-[#0B5D3B] dark:text-emerald-300 border-emerald-200 night:border-emerald-700/35 dark:border-emerald-800 whitespace-nowrap shrink-0"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-full border bg-emerald-50/90 night:bg-emerald-950/60 dark:bg-emerald-950/60 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-300 border-emerald-200 night:border-emerald-500/35 dark:border-emerald-500/35 whitespace-nowrap shrink-0"
       >
         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
         Draft Lokal · Simpan saat Unduh
@@ -2229,379 +2496,332 @@ export default function App() {
     );
   };
 
+  const navItems: Array<{
+    id: AppTab;
+    label: string;
+    shortLabel: string;
+    meta?: string;
+    Icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    {
+      id: 'editor',
+      label: 'Editor Surat',
+      shortLabel: 'Editor',
+      Icon: FilePenLine,
+    },
+    {
+      id: 'pegawai',
+      label: 'Data Pegawai',
+      shortLabel: 'Pegawai',
+      meta: directory.length.toLocaleString('id-ID'),
+      Icon: Database,
+    },
+    {
+      id: 'sheets',
+      label: 'Tracking Sheets',
+      shortLabel: 'Sheets',
+      Icon: FileSpreadsheet,
+    },
+    {
+      id: 'arsip',
+      label: 'Daftar Draft',
+      shortLabel: 'Draft',
+      meta: String(arsipList.length),
+      Icon: FolderArchive,
+    },
+  ];
+
+  const activeNavMeta: Record<AppTab, { title: string; subtitle: string }> = {
+    editor: {
+      title: 'Editor Surat Tugas',
+      subtitle: 'Kantor Kementerian Agama Kabupaten Jember',
+    },
+    pegawai: {
+      title: 'Database Pegawai & DUK',
+      subtitle: `${directory.length.toLocaleString('id-ID')} personel tersimpan · Pencarian & impor DUK`,
+    },
+    sheets: {
+      title: 'Tracking Google Sheets',
+      subtitle: `Integrasi & riwayat penerbitan Surat Tugas · Sheet ${selectedYear}`,
+    },
+    arsip: {
+      title: 'Daftar Draft & Arsip Lokal',
+      subtitle: `${arsipList.length.toLocaleString('id-ID')} draft tersimpan di perangkat ini`,
+    },
+  };
+
+  const renderRolePopover = (placement: 'mobile' | 'sidebar') => (
+    <div
+      role="dialog"
+      aria-label="Status peran pengguna"
+      className={`${
+        placement === 'sidebar'
+          ? 'absolute left-full bottom-0 ml-3 w-72'
+          : 'absolute right-0 mt-2 w-72 max-w-[calc(100vw-1.5rem)]'
+      } lg-glass-modal rounded-2xl p-3.5 z-[60] space-y-3`}
+    >
+      <div className="flex items-start gap-2.5">
+        <div
+          className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+            isAdminMode
+              ? 'bg-amber-100 night:bg-amber-500/20 dark:bg-amber-500/20 text-amber-700 night:text-amber-300 dark:text-amber-300 border border-amber-300/60'
+              : 'bg-emerald-100 night:bg-emerald-500/20 dark:bg-sky-500/20 text-emerald-700 night:text-emerald-300 dark:text-sky-300 border border-emerald-300/50 dark:border-sky-400/40'
+          }`}
+        >
+          {isAdminMode ? (
+            <Crown className="w-4 h-4" />
+          ) : (
+            <UserIcon className="w-4 h-4" />
+          )}
+        </div>
+        <div className="min-w-0">
+          <div className="text-xs font-semibold st-text-primary flex items-center gap-1.5">
+            <span>{isAdminMode ? 'Mode: Admin' : 'Mode: Operator'}</span>
+            {isAdminMode && (
+              <ShieldCheck className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+            )}
+          </div>
+          <p className="text-[11px] st-text-muted mt-0.5 leading-relaxed">
+            {isAdminMode
+              ? `${googleUser?.email || OWNER_GOOGLE_EMAIL} — Akses penuh aktif (Proteksi & Jembatan Pemilik, Spreadsheet, dan Buka Kunci Sistem).`
+              : 'Akses Operator — Siap membuat & mencatat Surat Tugas ke Worksheet.'}
+          </p>
+        </div>
+      </div>
+
+      <div className="pt-2 border-t st-border space-y-2">
+        {isAdminMode ? (
+          <button
+            type="button"
+            onClick={() => void handleGoogleLogout()}
+            className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-red-700 night:text-red-200 dark:text-red-200 bg-red-500/12 border border-red-400/45 rounded-xl hover:bg-red-500/20 transition-colors"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            Keluar Mode Admin
+          </button>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <GoogleSignInButton
+              onClick={() => void handleGoogleLogin()}
+              disabled={isGoogleConnecting}
+              label={
+                isGoogleConnecting
+                  ? 'Menghubungkan...'
+                  : 'Masuk Admin (Google)'
+              }
+            />
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => {
+            setRoleMenuOpen(false);
+            setActiveTab('sheets');
+          }}
+          className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium st-text-secondary st-surface-muted border st-border rounded-xl hover:opacity-90 transition-colors"
+        >
+          <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 night:text-amber-400 dark:text-emerald-400" />
+          Buka Tracking Sheets
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <div
       className={
         isForcedMobile
-          ? 'min-h-screen st-desk flex justify-center overflow-x-hidden print:block print:bg-white'
-          : 'min-h-screen flex flex-col st-app overflow-x-hidden'
+          ? 'min-h-screen lg-canvas flex justify-center overflow-x-hidden print:block print:bg-white'
+          : 'min-h-screen flex flex-col lg-canvas overflow-x-hidden print:block print:bg-white'
       }
     >
+      {/* Subtle pure-SVG geometric Kemenag ambient ornament (no CSS data URI) */}
+      <div
+        aria-hidden="true"
+        className="no-print pointer-events-none fixed inset-0 overflow-hidden z-0"
+      >
+        <div className="lg-ambient-orb absolute -top-24 -left-24 w-[420px] h-[420px] rounded-full bg-emerald-400/18 night:bg-amber-500/16 dark:bg-blue-500/18 blur-[90px]" />
+        <div
+          className="lg-ambient-orb absolute -bottom-28 right-[-60px] w-[480px] h-[480px] rounded-full bg-amber-300/16 night:bg-emerald-500/12 dark:bg-emerald-500/14 blur-[100px]"
+          style={{ animationDelay: '-7s' }}
+        />
+        <svg
+          viewBox="0 0 260 260"
+          className="absolute -right-12 -top-12 w-72 h-72 opacity-[0.06] night:opacity-[0.08] dark:opacity-[0.07] text-emerald-700 night:text-amber-400 dark:text-sky-300"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1"
+        >
+          <rect x="46" y="46" width="168" height="168" />
+          <rect
+            x="46"
+            y="46"
+            width="168"
+            height="168"
+            transform="rotate(45 130 130)"
+          />
+          <circle cx="130" cy="130" r="64" />
+          <circle cx="130" cy="130" r="108" strokeDasharray="4 6" />
+        </svg>
+        <svg
+          viewBox="0 0 220 220"
+          className="absolute left-6 bottom-6 w-56 h-56 opacity-[0.05] night:opacity-[0.06] dark:opacity-[0.06] text-amber-600 night:text-emerald-400 dark:text-emerald-400"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1"
+        >
+          <rect x="38" y="38" width="144" height="144" />
+          <rect
+            x="38"
+            y="38"
+            width="144"
+            height="144"
+            transform="rotate(45 110 110)"
+          />
+          <circle cx="110" cy="110" r="52" strokeDasharray="3 5" />
+        </svg>
+      </div>
+
       {showSplash && (
-        <SplashScreen durationMs={5000} onFinish={handleFinishSplash} />
+        <SplashScreen durationMs={2500} onFinish={handleFinishSplash} />
       )}
+
+      <PowerOffConfirmModal
+        isOpen={powerModalOpen}
+        isAdminMode={isAdminMode}
+        adminEmail={googleUser?.email || OWNER_GOOGLE_EMAIL}
+        onConfirm={() => void handleConfirmPowerOff()}
+        onCancel={() => setPowerModalOpen(false)}
+      />
+
       <div
         className={
           isForcedMobile
-            ? 'w-full max-w-[430px] min-h-screen flex flex-col st-app border-x st-border shadow-xl relative print:max-w-none print:border-0 print:shadow-none'
-            : 'flex-1 flex flex-col min-h-screen'
+            ? 'relative z-10 w-full max-w-[430px] min-h-screen flex flex-col lg-canvas border-x st-border shadow-2xl print:max-w-none print:border-0 print:shadow-none'
+            : `relative z-10 flex-1 flex min-h-screen ${
+                !isMobileLayout
+                  ? 'flex-row gap-3.5 p-3 xl:p-3.5 items-stretch print:block print:p-0'
+                  : 'flex-col'
+              }`
         }
       >
-        {isMobileLayout ? (
-          <>
-            <header className="no-print sticky top-0 z-30 st-surface border-b overflow-visible">
-              <div className="px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                  <button
-                    type="button"
-                    onClick={() => setMobileMenuOpen((open) => !open)}
-                    aria-label={mobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
-                    aria-expanded={mobileMenuOpen}
-                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg border st-surface-muted st-text-primary hover:opacity-90 shrink-0"
-                  >
-                    {mobileMenuOpen ? (
-                      <X className="w-5 h-5" />
-                    ) : (
-                      <Menu className="w-5 h-5" />
-                    )}
-                  </button>
-                  <a
-                    href="#editor"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setActiveTab('editor');
-                      setMobileMenuOpen(false);
-                    }}
-                    className="inline-flex items-center gap-1.5 min-w-0"
-                  >
+        {/* ================= DESKTOP FLOATING GLASS SIDEBAR ================= */}
+        {!isMobileLayout && (
+          <aside
+            aria-label="Navigasi samping utama"
+            onMouseEnter={() => setSidebarHovered(true)}
+            onMouseLeave={() => setSidebarHovered(false)}
+            className={`no-print lg-glass-sidebar lg-sidebar-expand sticky top-3 xl:top-3.5 h-[calc(100vh-1.5rem)] xl:h-[calc(100vh-1.75rem)] rounded-3xl flex flex-col justify-between z-40 shrink-0 ${
+              sidebarExpanded ? 'w-[248px]' : 'w-[72px]'
+            }`}
+          >
+            {/* Top Brand Area */}
+            <div className="flex flex-col min-h-0">
+              <div className="flex items-center justify-between px-3 pt-4 pb-3 gap-1">
+                <a
+                  href="#editor"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setActiveTab('editor');
+                  }}
+                  className="flex items-center gap-3 flex-1 min-w-0 px-1 rounded-xl"
+                  title="STKEMENAG — Kemenag Kab. Jember"
+                >
+                  <div className="lg-logo-frame w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
                     <SafeLogoImage
                       src="/assets/aistudio/Gemini_Generated_Image_qqg62dqqg62dqqg6_d775907c.jpeg"
                       alt="Logo STKEMENAG"
-                      className="w-8 h-8 object-contain bg-white p-0.5 rounded-lg shadow-sm border st-border shrink-0"
-                      fallback={<LogoStKemenagSvg className="w-8 h-8 bg-white p-1 rounded-lg shadow-sm border st-border shrink-0" />}
+                      className="w-6 h-6 object-contain object-center shrink-0 rounded-md"
+                      fallback={<LogoStKemenagSvg className="w-6 h-6 shrink-0" />}
                     />
-                    <span className="font-display text-[13px] font-extrabold tracking-tight st-text-primary whitespace-nowrap">
-                      STKEMENAG
+                  </div>
+                  {sidebarExpanded && (
+                    <span className="flex flex-col leading-tight min-w-0 overflow-hidden">
+                      <span className="font-display text-sm font-extrabold tracking-tight st-text-primary truncate">
+                        STKEMENAG
+                      </span>
+                      <span className="text-[10.5px] font-medium st-text-muted truncate">
+                        Kemenag Kab. Jember
+                      </span>
                     </span>
-                  </a>
-                </div>
+                  )}
+                </a>
 
-                <div className="flex flex-wrap items-center justify-end gap-1 min-w-0">
-                  <ThemeSwitcher themeMode={themeMode} onChange={setThemeMode} />
-
+                {sidebarExpanded && (
                   <button
                     type="button"
-                    onClick={toggleMobileDesktop}
-                    title="Beralih ke Desktop View"
-                    aria-label="Beralih ke Desktop View"
-                    className="min-h-[38px] inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold rounded-lg border st-surface-muted st-text-primary hover:opacity-90 whitespace-nowrap shrink-0"
+                    onClick={handleToggleSidebarPin}
+                    title={sidebarPinned ? 'Lepas kunci sidebar (hover untuk buka)' : 'Kunci sidebar tetap lebar'}
+                    aria-label={sidebarPinned ? 'Lepas kunci sidebar' : 'Kunci sidebar'}
+                    className={`w-8 h-8 rounded-xl inline-flex items-center justify-center border transition-colors shrink-0 ${
+                      sidebarPinned
+                        ? 'border-emerald-400/50 night:border-amber-400/50 dark:border-sky-400/50 bg-emerald-500/15 night:bg-amber-500/20 dark:bg-sky-500/20 text-emerald-700 night:text-amber-300 dark:text-sky-300'
+                        : 'st-border st-text-muted hover:st-text-primary hover:bg-black/5 dark:hover:bg-white/10'
+                    }`}
                   >
-                    <Monitor className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400 shrink-0" />
-                    <span className={isForcedMobile ? 'inline' : 'hidden min-[420px]:inline'}>
-                      Desktop View
-                    </span>
+                    {sidebarPinned ? (
+                      <PinOff className="w-4 h-4 shrink-0" />
+                    ) : (
+                      <Pin className="w-4 h-4 shrink-0" />
+                    )}
                   </button>
+                )}
+              </div>
 
-                  <div className="relative" ref={roleMenuRef}>
+              <div className="lg-kemenag-trim mx-3" aria-hidden="true" />
+
+              {/* Primary Navigation */}
+              <nav
+                aria-label="Menu utama"
+                className="mt-4 flex flex-col items-stretch gap-2 px-3"
+              >
+                {navItems.map(({ id, label, meta, Icon }) => {
+                  const isActive = activeTab === id;
+                  return (
                     <button
+                      key={id}
                       type="button"
-                      onClick={() => setRoleMenuOpen((open) => !open)}
-                      aria-expanded={roleMenuOpen}
-                      aria-haspopup="dialog"
-                      aria-label={isAdminMode ? 'Mode: Admin' : 'Mode: Operator'}
-                      title={
-                        isAdminMode
-                          ? `Mode: Admin (${googleUser?.email || OWNER_GOOGLE_EMAIL}) — Akses penuh aktif`
-                          : 'Mode: Operator — Siap membuat & mencatat Surat Tugas'
-                      }
-                      className={`min-h-[38px] inline-flex items-center gap-1 px-2 py-1.5 text-[11px] rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
-                        isAdminMode
-                          ? 'bg-amber-50 night:bg-amber-200/60 dark:bg-amber-950/60 text-amber-900 night:text-[#4e340b] dark:text-amber-300 border-amber-300 dark:border-amber-700 font-semibold'
-                          : 'bg-sky-50 night:bg-emerald-900/15 dark:bg-sky-950/50 text-sky-800 night:text-[#0B5D3B] dark:text-sky-300 border-sky-200 night:border-emerald-700/35 dark:border-sky-800 font-medium'
+                      onClick={() => setActiveTab(id)}
+                      title={meta ? `${label} (${meta})` : label}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`group flex items-center w-full h-11 px-1 rounded-xl text-xs font-semibold transition-all whitespace-nowrap overflow-hidden ${
+                        isActive ? 'lg-nav-active' : 'lg-nav-idle'
                       }`}
                     >
-                      {isAdminMode ? (
-                        <Crown className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                      ) : (
-                        <UserIcon className="w-3.5 h-3.5 shrink-0" />
-                      )}
-                      <span className="hidden min-[420px]:inline">
-                        {isAdminMode ? 'Admin' : 'Operator'}
+                      <span className="w-10 h-10 shrink-0 flex items-center justify-center">
+                        <Icon className="w-5 h-5 shrink-0" />
                       </span>
-                    </button>
-
-                    {roleMenuOpen && (
-                      <div
-                        role="dialog"
-                        aria-label="Status peran pengguna"
-                        className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-1.5rem)] st-surface border rounded-xl shadow-xl p-3.5 z-50 space-y-3"
-                      >
-                        <div className="flex items-start gap-2.5">
-                          <div
-                            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                              isAdminMode
-                                ? 'bg-amber-100 night:bg-amber-200/70 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300'
-                                : 'bg-sky-100 night:bg-emerald-900/20 dark:bg-sky-950/70 text-sky-700 night:text-[#0B5D3B] dark:text-sky-300'
-                            }`}
-                          >
-                            {isAdminMode ? (
-                              <Crown className="w-4 h-4" />
-                            ) : (
-                              <UserIcon className="w-4 h-4" />
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="text-xs font-semibold st-text-primary flex items-center gap-1.5">
-                              <span>{isAdminMode ? 'Mode: Admin' : 'Mode: Operator'}</span>
-                              {isAdminMode && (
-                                <ShieldCheck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                              )}
-                            </div>
-                            <p className="text-[11px] st-text-muted mt-0.5 leading-relaxed">
-                              {isAdminMode
-                                ? `${googleUser?.email || OWNER_GOOGLE_EMAIL} — Akses penuh aktif (Proteksi & Jembatan Pemilik, Spreadsheet, dan Buka Kunci Sistem).`
-                                : 'Akses Operator — Siap membuat & mencatat Surat Tugas ke Worksheet.'}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="pt-2 border-t st-border space-y-2">
-                          {isAdminMode ? (
-                            <button
-                              type="button"
-                              onClick={() => void handleGoogleLogout()}
-                              className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-red-700 dark:text-red-300 bg-red-50 night:bg-red-100/70 dark:bg-red-950/50 border border-red-200 dark:border-red-800 rounded-lg hover:bg-red-100 dark:hover:bg-red-950/70 transition-colors"
+                      {sidebarExpanded && (
+                        <span className="flex-1 flex items-center justify-between gap-2 pr-2.5 min-w-0">
+                          <span className="truncate">{label}</span>
+                          {meta && (
+                            <span
+                              className={`text-[10.5px] font-mono-tabular font-semibold shrink-0 ${
+                                isActive ? 'opacity-90' : 'st-text-muted'
+                              }`}
                             >
-                              <LogOut className="w-3.5 h-3.5" />
-                              Keluar Mode Admin
-                            </button>
-                          ) : (
-                            <div className="flex flex-col gap-2">
-                              <GoogleSignInButton
-                                onClick={() => void handleGoogleLogin()}
-                                disabled={isGoogleConnecting}
-                                label={
-                                  isGoogleConnecting
-                                    ? 'Menghubungkan...'
-                                    : 'Masuk Admin (Google)'
-                                }
-                              />
-                            </div>
+                              {meta}
+                            </span>
                           )}
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setRoleMenuOpen(false);
-                              setActiveTab('sheets');
-                            }}
-                            className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium st-text-secondary st-surface-muted border rounded-lg hover:opacity-90 transition-colors"
-                          >
-                            <FileSpreadsheet className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400" />
-                            Buka Tracking Sheets
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="px-2.5 py-1 border-t st-border flex items-center justify-between gap-2 text-[11px] st-surface-muted/60">
-                {renderSyncStatusPill()}
-                <span className="font-mono-tabular text-[10px] st-text-muted truncate">
-                  Sheet {getTargetYearForSurat(surat)}
-                </span>
-              </div>
-            </header>
-
-            {mobileMenuOpen && (
-              <div className="no-print st-surface border-b st-border shadow-lg z-20 px-3 py-3 space-y-3.5 max-h-[calc(100vh-5.5rem)] overflow-y-auto">
-                <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-wide st-text-muted mb-1.5">
-                    Menu Utama
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    {(
-                      [
-                        ['editor', 'Editor Surat'],
-                        ['pegawai', `Data Pegawai (${directory.length.toLocaleString('id-ID')})`],
-                        ['sheets', 'Tracking Sheets'],
-                        ['arsip', `Daftar Draft (${arsipList.length})`],
-                      ] as const
-                    ).map(([tabId, label]) => (
-                      <button
-                        key={tabId}
-                        type="button"
-                        onClick={() => {
-                          setActiveTab(tabId);
-                          setMobileMenuOpen(false);
-                        }}
-                        className={`min-h-[44px] px-3 py-2 text-xs font-semibold rounded-lg border text-left transition-colors ${
-                          activeTab === tabId
-                            ? 'bg-[#0B5D3B] text-white border-[#0B5D3B]'
-                            : 'st-surface-muted st-text-primary hover:opacity-90'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-wide st-text-muted mb-1.5">
-                    Mode Layar
-                  </div>
-                  <div className="grid grid-cols-3 gap-1.5 p-1 st-surface-muted border rounded-lg">
-                    {(
-                      [
-                        ['auto', 'Otomatis'],
-                        ['mobile', 'Mobile'],
-                        ['desktop', 'Desktop'],
-                      ] as Array<[ViewportMode, string]>
-                    ).map(([mode, label]) => (
-                      <button
-                        key={mode}
-                        type="button"
-                        onClick={() => {
-                          setViewportMode(mode);
-                          setMobileMenuOpen(false);
-                        }}
-                        className={`min-h-[40px] px-2 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                          viewportMode === mode
-                            ? 'bg-[#0B5D3B] text-white shadow-xs'
-                            : 'st-text-secondary hover:opacity-90'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="pt-2 border-t st-border flex flex-col gap-2">
-                  <div className="flex items-center justify-between gap-2 text-xs st-text-secondary">
-                    <span className="font-semibold st-text-primary">
-                      {isAdminMode ? 'Mode: Admin' : 'Mode: Operator'}
-                    </span>
-                    <span className="text-[11px] st-text-muted truncate">
-                      {isAdminMode
-                        ? googleUser?.email || OWNER_GOOGLE_EMAIL
-                        : 'Operator Surat Tugas'}
-                    </span>
-                  </div>
-                  {isAdminMode ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        void handleGoogleLogout();
-                      }}
-                      className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 rounded-lg"
-                    >
-                      <LogOut className="w-3.5 h-3.5" />
-                      Keluar Mode Admin
+                        </span>
+                      )}
                     </button>
-                  ) : (
-                    <GoogleSignInButton
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        void handleGoogleLogin();
-                      }}
-                      disabled={isGoogleConnecting}
-                      label={
-                        isGoogleConnecting
-                          ? 'Menghubungkan...'
-                          : 'Masuk Admin (Google)'
-                      }
-                    />
-                  )}
-                </div>
-              </div>
-            )}
-          </>
-        ) : (
-          /* TOP BAR CONTRACT: 3 zones on desktop/tablet */
-          <header className="no-print sticky top-0 z-30 st-surface border-b px-3 sm:px-6 py-2 xl:py-0 xl:h-14 flex flex-wrap xl:flex-nowrap items-center justify-between gap-2 xl:gap-4 overflow-visible">
-            <a
-              href="#editor"
-              onClick={(e) => {
-                e.preventDefault();
-                setActiveTab('editor');
-              }}
-              className="order-1 inline-flex items-center gap-2.5 whitespace-nowrap shrink-0"
-            >
-              <SafeLogoImage
-                src="/assets/aistudio/Gemini_Generated_Image_qqg62dqqg62dqqg6_d775907c.jpeg"
-                alt="Logo STKEMENAG"
-                className="w-11 h-11 object-contain bg-white p-0.5 rounded-xl shadow-sm border st-border shrink-0"
-                fallback={<LogoStKemenagSvg className="w-11 h-11 bg-white p-1.5 rounded-xl shadow-sm border st-border shrink-0" />}
+                  );
+                })}
+              </nav>
+            </div>
+
+            {/* Bottom Utility Stack */}
+            <div className="flex flex-col items-stretch gap-2 px-3 pb-4 pt-2">
+              <div className="lg-kemenag-trim mb-1" aria-hidden="true" />
+
+              <ThemeSwitcher
+                themeMode={themeMode}
+                onChange={setThemeMode}
+                sidebarMode
+                expanded={sidebarExpanded}
               />
-              <span className="flex flex-col leading-tight">
-                <span className="font-display text-sm sm:text-base font-extrabold tracking-tight st-text-primary">
-                  STKEMENAG
-                </span>
-                <span className="hidden sm:block text-[10px] font-medium st-text-muted">
-                  Kemenag Kab. Jember
-                </span>
-              </span>
-            </a>
-
-            <nav
-              aria-label="Menu utama"
-              className="order-3 xl:order-2 w-full xl:w-auto xl:min-w-0 border-t border-slate-100 night:border-[#e4d5b3] dark:border-slate-700/70 xl:border-t-0 pt-1.5 xl:pt-0 flex items-center justify-between sm:justify-start gap-2.5 sm:gap-5 xl:gap-5 text-[11px] sm:text-xs xl:text-sm font-medium overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            >
-              <button
-                type="button"
-                onClick={() => setActiveTab('editor')}
-                className={`py-1.5 xl:py-1 transition-colors whitespace-nowrap shrink-0 border-b-2 ${
-                  activeTab === 'editor'
-                    ? 'text-[#0B5D3B] dark:text-emerald-400 border-[#0B5D3B] dark:border-emerald-400'
-                    : 'st-text-secondary border-transparent hover:text-slate-900 night:hover:text-[#3b3228] dark:hover:text-slate-100'
-                }`}
-              >
-                Editor Surat
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('pegawai')}
-                className={`py-1.5 xl:py-1 transition-colors whitespace-nowrap shrink-0 border-b-2 ${
-                  activeTab === 'pegawai'
-                    ? 'text-[#0B5D3B] dark:text-emerald-400 border-[#0B5D3B] dark:border-emerald-400'
-                    : 'st-text-secondary border-transparent hover:text-slate-900 night:hover:text-[#3b3228] dark:hover:text-slate-100'
-                }`}
-              >
-                Data Pegawai ({directory.length.toLocaleString('id-ID')})
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('sheets')}
-                className={`py-1.5 xl:py-1 transition-colors whitespace-nowrap shrink-0 border-b-2 ${
-                  activeTab === 'sheets'
-                    ? 'text-[#0B5D3B] dark:text-emerald-400 border-[#0B5D3B] dark:border-emerald-400'
-                    : 'st-text-secondary border-transparent hover:text-slate-900 night:hover:text-[#3b3228] dark:hover:text-slate-100'
-                }`}
-              >
-                Tracking Sheets
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('arsip')}
-                className={`py-1.5 xl:py-1 transition-colors whitespace-nowrap shrink-0 border-b-2 ${
-                  activeTab === 'arsip'
-                    ? 'text-[#0B5D3B] dark:text-emerald-400 border-[#0B5D3B] dark:border-emerald-400'
-                    : 'st-text-secondary border-transparent hover:text-slate-900 night:hover:text-[#3b3228] dark:hover:text-slate-100'
-                }`}
-              >
-                Daftar Draft ({arsipList.length})
-              </button>
-            </nav>
-
-            <div className="order-2 xl:order-3 flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 min-w-0">
-              {renderSyncStatusPill()}
-
-              <ThemeSwitcher themeMode={themeMode} onChange={setThemeMode} />
 
               <button
                 type="button"
@@ -2609,14 +2829,18 @@ export default function App() {
                 title={`Mode Layar: ${
                   viewportMode === 'desktop' ? 'Desktop' : 'Otomatis'
                 } — Klik untuk pratinjau Mobile View`}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-lg border st-surface-muted st-text-primary hover:opacity-90 transition-colors whitespace-nowrap shrink-0"
+                className="flex items-center w-full h-11 px-1 rounded-xl text-xs font-medium border st-border st-surface-muted st-text-primary lg-nav-idle whitespace-nowrap overflow-hidden"
               >
-                <Smartphone className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400 shrink-0" />
-                <span className="hidden sm:inline">Mobile View</span>
+                <span className="w-10 h-10 shrink-0 flex items-center justify-center">
+                  <Smartphone className="w-5 h-5 text-emerald-600 night:text-amber-400 dark:text-sky-300 shrink-0" />
+                </span>
+                {sidebarExpanded && (
+                  <span className="pr-2.5 truncate">Mobile View</span>
+                )}
               </button>
 
-              {/* INDIKATOR ROLE PENGGUNA (OPERATOR VS ADMIN) */}
-              <div className="relative" ref={roleMenuRef}>
+              {/* ROLE INDICATOR (OPERATOR VS ADMIN) */}
+              <div className="relative w-full" ref={roleMenuRef}>
                 <button
                   type="button"
                   onClick={() => setRoleMenuOpen((open) => !open)}
@@ -2627,120 +2851,331 @@ export default function App() {
                       ? `Mode: Admin (${googleUser?.email || OWNER_GOOGLE_EMAIL}) — Akses penuh aktif`
                       : 'Akses Operator — Siap membuat & mencatat Surat Tugas'
                   }
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+                  className={`flex items-center w-full h-11 px-1 rounded-xl text-xs border transition-all whitespace-nowrap overflow-hidden ${
                     isAdminMode
-                      ? 'bg-amber-50 night:bg-amber-200/60 dark:bg-amber-950/60 text-amber-900 night:text-[#4e340b] dark:text-amber-300 border-amber-300 dark:border-amber-700 font-semibold hover:bg-amber-100 night:hover:bg-amber-200/80 dark:hover:bg-amber-950/80'
-                      : 'bg-sky-50 night:bg-emerald-900/15 dark:bg-sky-950/50 text-sky-800 night:text-[#0B5D3B] dark:text-sky-300 border-sky-200 night:border-emerald-700/35 dark:border-sky-800 font-medium hover:bg-sky-100 night:hover:bg-emerald-900/25 dark:hover:bg-sky-950/70'
+                      ? 'bg-amber-50/90 night:bg-amber-500/20 dark:bg-amber-500/20 text-amber-900 night:text-amber-200 dark:text-amber-200 border-amber-300/80 night:border-amber-400/50 dark:border-amber-400/45 font-semibold shadow-[0_4px_14px_-6px_rgba(245,158,11,0.45)]'
+                      : 'bg-sky-50/85 night:bg-emerald-500/15 dark:bg-sky-500/15 text-sky-900 night:text-emerald-200 dark:text-sky-200 border-sky-200 night:border-emerald-400/35 dark:border-sky-400/35 font-medium'
                   }`}
                 >
-                  {isAdminMode ? (
-                    <Crown className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                  ) : (
-                    <UserIcon className="w-3.5 h-3.5 shrink-0" />
+                  <span className="w-10 h-10 shrink-0 flex items-center justify-center">
+                    {isAdminMode ? (
+                      <Crown className="w-5 h-5 text-amber-600 night:text-amber-300 dark:text-amber-300 shrink-0" />
+                    ) : (
+                      <UserIcon className="w-5 h-5 shrink-0" />
+                    )}
+                  </span>
+                  {sidebarExpanded && (
+                    <span className="pr-2.5 truncate">
+                      {isAdminMode ? 'Mode: Admin' : 'Mode: Operator'}
+                    </span>
                   )}
-                  <span className="hidden md:inline">
-                    {isAdminMode ? 'Mode: Admin' : 'Mode: Operator'}
-                  </span>
-                  <span className="md:hidden">
-                    {isAdminMode ? 'Admin' : 'Operator'}
-                  </span>
                 </button>
 
-                {roleMenuOpen && (
-                  <div
-                    role="dialog"
-                    aria-label="Status peran pengguna"
-                    className="absolute right-0 mt-2 w-72 st-surface border rounded-xl shadow-xl p-3.5 z-50 space-y-3"
-                  >
-                    <div className="flex items-start gap-2.5">
-                      <div
-                        className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                {roleMenuOpen && renderRolePopover('sidebar')}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setPowerModalOpen(true)}
+                title={isAdminMode ? 'Keluar & Tutup Sesi Admin' : 'Kembali ke Layar Siaga'}
+                aria-label="Power Off / Keluar"
+                className="lg-power-btn flex items-center w-full h-11 px-1 rounded-xl text-xs font-semibold whitespace-nowrap overflow-hidden"
+              >
+                <span className="w-10 h-10 shrink-0 flex items-center justify-center">
+                  <Power className="w-5 h-5 shrink-0" />
+                </span>
+                {sidebarExpanded && (
+                  <span className="pr-2.5 truncate">Power Off</span>
+                )}
+              </button>
+            </div>
+          </aside>
+        )}
+
+        {/* ================= RIGHT MAIN WORKSPACE COLUMN ================= */}
+        <div className="flex-1 flex flex-col min-w-0 gap-3 print:block print:gap-0">
+          {isMobileLayout ? (
+            <>
+              <header className="no-print sticky top-0 z-30 lg-glass-header mx-2 mt-2 rounded-2xl overflow-visible">
+                <div className="px-2 py-1.5 flex items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => setMobileMenuOpen((open) => !open)}
+                      aria-label={mobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
+                      aria-expanded={mobileMenuOpen}
+                      className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl border st-border st-surface-muted st-text-primary hover:opacity-90 shrink-0"
+                    >
+                      {mobileMenuOpen ? (
+                        <X className="w-4 h-4" />
+                      ) : (
+                        <Menu className="w-4 h-4" />
+                      )}
+                    </button>
+                    <a
+                      href="#editor"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setActiveTab('editor');
+                        setMobileMenuOpen(false);
+                      }}
+                      className="inline-flex items-center gap-1.5 min-w-0"
+                    >
+                      <div className="lg-logo-frame w-8 h-8 rounded-xl p-0.5 flex items-center justify-center shrink-0">
+                        <SafeLogoImage
+                          src="/assets/aistudio/Gemini_Generated_Image_qqg62dqqg62dqqg6_d775907c.jpeg"
+                          alt="Logo STKEMENAG"
+                          className="w-full h-full object-contain rounded-md"
+                          fallback={<LogoStKemenagSvg className="w-full h-full" />}
+                        />
+                      </div>
+                      <span className="font-display text-[12.5px] font-extrabold tracking-tight st-text-primary whitespace-nowrap truncate">
+                        STKEMENAG
+                      </span>
+                    </a>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={toggleMobileDesktop}
+                      title="Beralih ke Desktop View"
+                      aria-label="Beralih ke Desktop View"
+                      className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center px-1.5 text-[11px] font-semibold rounded-xl border st-border st-surface-muted st-text-primary hover:opacity-90 shrink-0"
+                    >
+                      <Monitor className="w-3.5 h-3.5 text-emerald-600 night:text-amber-400 dark:text-sky-300 shrink-0" />
+                    </button>
+
+                    <div className="relative" ref={roleMenuRef}>
+                      <button
+                        type="button"
+                        onClick={() => setRoleMenuOpen((open) => !open)}
+                        aria-expanded={roleMenuOpen}
+                        aria-haspopup="dialog"
+                        aria-label={isAdminMode ? 'Mode: Admin' : 'Mode: Operator'}
+                        className={`min-w-[36px] min-h-[36px] inline-flex items-center justify-center px-1.5 text-[11px] rounded-xl border transition-colors shrink-0 ${
                           isAdminMode
-                            ? 'bg-amber-100 night:bg-amber-200/70 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300'
-                            : 'bg-sky-100 night:bg-emerald-900/20 dark:bg-sky-950/70 text-sky-700 night:text-[#0B5D3B] dark:text-sky-300'
+                            ? 'bg-amber-50/90 night:bg-amber-500/20 dark:bg-amber-500/20 text-amber-900 night:text-amber-200 dark:text-amber-200 border-amber-300/80 dark:border-amber-400/50 font-semibold'
+                            : 'bg-sky-50/85 night:bg-emerald-500/15 dark:bg-sky-500/15 text-sky-900 night:text-emerald-200 dark:text-sky-200 border-sky-200 night:border-emerald-400/35 dark:border-sky-400/35 font-medium'
                         }`}
                       >
                         {isAdminMode ? (
-                          <Crown className="w-4 h-4" />
+                          <Crown className="w-3.5 h-3.5 text-amber-600 night:text-amber-300 dark:text-amber-300 shrink-0" />
                         ) : (
-                          <UserIcon className="w-4 h-4" />
+                          <UserIcon className="w-3.5 h-3.5 shrink-0" />
                         )}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold st-text-primary flex items-center gap-1.5">
-                          <span>{isAdminMode ? 'Mode: Admin' : 'Mode: Operator'}</span>
-                          {isAdminMode && (
-                            <ShieldCheck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                          )}
-                        </div>
-                        <p className="text-[11px] st-text-muted mt-0.5 leading-relaxed">
-                          {isAdminMode
-                            ? `${googleUser?.email || OWNER_GOOGLE_EMAIL} — Akses penuh aktif (Proteksi & Jembatan Pemilik, Spreadsheet, dan Buka Kunci Sistem).`
-                            : 'Akses Operator — Siap membuat & mencatat Surat Tugas ke Worksheet.'}
-                        </p>
-                      </div>
+                      </button>
+
+                      {roleMenuOpen && renderRolePopover('mobile')}
                     </div>
 
-                    <div className="pt-2 border-t st-border space-y-2">
-                      {isAdminMode ? (
-                        <button
-                          type="button"
-                          onClick={() => void handleGoogleLogout()}
-                          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-red-700 dark:text-red-300 bg-red-50 night:bg-red-100/70 dark:bg-red-950/50 border border-red-200 dark:border-red-800 rounded-lg hover:bg-red-100 dark:hover:bg-red-950/70 transition-colors"
-                        >
-                          <LogOut className="w-3.5 h-3.5" />
-                          Keluar Mode Admin
-                        </button>
-                      ) : (
-                        <div className="flex flex-col gap-2">
-                          <GoogleSignInButton
-                            onClick={() => void handleGoogleLogin()}
-                            disabled={isGoogleConnecting}
-                            label={
-                              isGoogleConnecting
-                                ? 'Menghubungkan...'
-                                : 'Masuk Admin (Google)'
-                            }
-                          />
-                        </div>
-                      )}
+                    <button
+                      type="button"
+                      onClick={() => setPowerModalOpen(true)}
+                      title="Power Off / Keluar"
+                      aria-label="Power Off / Keluar"
+                      className="lg-power-btn min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-xl shrink-0"
+                    >
+                      <Power className="w-3.5 h-3.5 shrink-0" />
+                    </button>
+                  </div>
+                </div>
 
+                <div className="lg-kemenag-trim mx-2" aria-hidden="true" />
+
+                <div className="px-2.5 py-1.5 flex items-center justify-between gap-2 text-[10.5px]">
+                  <ThemeSwitcher themeMode={themeMode} onChange={setThemeMode} />
+                  <div className="flex items-center gap-1.5 min-w-0 justify-end">
+                    <LiveWibClock compact />
+                  </div>
+                </div>
+              </header>
+
+              {mobileMenuOpen && (
+                <div className="no-print lg-glass-modal mx-2 mt-2 rounded-3xl z-30 px-3.5 py-3.5 space-y-3.5 max-h-[calc(100vh-7rem)] overflow-y-auto">
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b st-border">
+                    {renderSyncStatusPill()}
+                    <span className="font-mono-tabular text-[10.5px] st-text-muted shrink-0">
+                      Sheet {getTargetYearForSurat(surat)}
+                    </span>
+                  </div>
+                  <div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wide st-text-muted mb-1.5">
+                      Menu Utama
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {navItems.map(({ id, label, meta, Icon }) => (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => {
+                            setActiveTab(id);
+                            setMobileMenuOpen(false);
+                          }}
+                          className={`min-h-[44px] px-3 py-2 text-xs font-semibold rounded-2xl border text-left inline-flex items-center gap-2 transition-all ${
+                            activeTab === id
+                              ? 'lg-nav-active border-transparent'
+                              : 'st-surface-muted st-text-primary st-border hover:opacity-90'
+                          }`}
+                        >
+                          <Icon className="w-4 h-4 shrink-0" />
+                          <span className="truncate">
+                            {meta ? `${label} (${meta})` : label}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wide st-text-muted mb-1.5">
+                      Mode Layar
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5 p-1 st-surface-muted border st-border rounded-2xl">
+                      {(
+                        [
+                          ['auto', 'Otomatis'],
+                          ['mobile', 'Mobile'],
+                          ['desktop', 'Desktop'],
+                        ] as Array<[ViewportMode, string]>
+                      ).map(([mode, label]) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => {
+                            setViewportMode(mode);
+                            setMobileMenuOpen(false);
+                          }}
+                          className={`min-h-[40px] px-2 py-1.5 text-xs font-semibold rounded-xl transition-all ${
+                            viewportMode === mode
+                              ? 'lg-nav-active'
+                              : 'st-text-secondary hover:opacity-90'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t st-border flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2 text-xs st-text-secondary">
+                      <span className="font-semibold st-text-primary">
+                        {isAdminMode ? 'Mode: Admin' : 'Mode: Operator'}
+                      </span>
+                      <span className="text-[11px] st-text-muted truncate">
+                        {isAdminMode
+                          ? googleUser?.email || OWNER_GOOGLE_EMAIL
+                          : 'Operator Surat Tugas'}
+                      </span>
+                    </div>
+                    {isAdminMode ? (
                       <button
                         type="button"
                         onClick={() => {
-                          setRoleMenuOpen(false);
-                          setActiveTab('sheets');
+                          setMobileMenuOpen(false);
+                          void handleGoogleLogout();
                         }}
-                        className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium st-text-secondary st-surface-muted border rounded-lg hover:opacity-90 transition-colors"
+                        className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-red-700 night:text-red-200 dark:text-red-200 bg-red-500/12 border border-red-400/45 rounded-2xl"
                       >
-                        <FileSpreadsheet className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400" />
-                        Buka Tracking Sheets
+                        <LogOut className="w-3.5 h-3.5" />
+                        Keluar Mode Admin
                       </button>
-                    </div>
+                    ) : (
+                      <GoogleSignInButton
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          void handleGoogleLogin();
+                        }}
+                        disabled={isGoogleConnecting}
+                        label={
+                          isGoogleConnecting
+                            ? 'Menghubungkan...'
+                            : 'Masuk Admin (Google)'
+                        }
+                      />
+                    )}
                   </div>
-                )}
+                </div>
+              )}
+            </>
+          ) : (
+            /* DESKTOP FLOATING GLASS HEADER */
+            <header className="no-print sticky top-3 xl:top-3.5 z-30 lg-glass-header rounded-2xl px-4 sm:px-5 py-2.5 flex items-center justify-between gap-4 overflow-visible">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="min-w-0">
+                  <div className="font-display text-sm sm:text-[15px] font-bold tracking-tight st-text-primary truncate leading-tight">
+                    {activeNavMeta[activeTab].title}
+                  </div>
+                  <div className="text-[11px] st-text-muted truncate leading-tight mt-0.5">
+                    {activeNavMeta[activeTab].subtitle}
+                  </div>
+                </div>
               </div>
-            </div>
-          </header>
-        )}
 
-        {/* TOAST FEEDBACK */}
-        {toastMessage && (
-          <div
-            className={`no-print fixed z-50 flex items-center gap-2 px-4 py-2.5 bg-slate-900 night:bg-[#3b3228] dark:bg-slate-800 dark:border dark:border-slate-700 text-white text-xs font-medium rounded-lg shadow-lg ${
-              isMobileLayout && activeTab === 'editor'
-                ? 'bottom-[4.5rem] left-3 right-3 max-w-[400px] mx-auto'
-                : 'bottom-5 right-5 max-w-md'
-            }`}
-          >
-            <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>{toastMessage}</span>
-          </div>
-        )}
+              <div className="flex items-center justify-end gap-2.5 shrink-0">
+                {renderSyncStatusPill()}
+                {hasFinePointer && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !customCursorEnabled;
+                      setCustomCursorEnabled(next);
+                      writeCustomCursorEnabled(next);
+                      showToast(
+                        next
+                          ? 'Kursor kustom diaktifkan'
+                          : 'Kursor kustom dinonaktifkan (kursor bawaan aktif)'
+                      );
+                    }}
+                    aria-pressed={customCursorEnabled}
+                    title={`Kursor Kustom Laptop: ${customCursorEnabled ? 'AKTIF' : 'NONAKTIF'} — Klik untuk beralih`}
+                    className={`h-9 inline-flex items-center gap-1.5 px-3 text-[11px] font-semibold rounded-full border transition-all whitespace-nowrap shrink-0 ${
+                      customCursorEnabled
+                        ? 'bg-emerald-500/12 night:bg-amber-500/18 dark:bg-emerald-500/18 text-emerald-800 night:text-amber-200 dark:text-emerald-200 border-emerald-400/45 night:border-amber-400/45 dark:border-emerald-400/45'
+                        : 'st-surface-muted st-border st-text-muted hover:st-text-primary'
+                    }`}
+                  >
+                    <MousePointer2 className="w-3.5 h-3.5 shrink-0" />
+                    <span className="hidden xl:inline">
+                      Kursor Kustom: {customCursorEnabled ? 'AKTIF' : 'NONAKTIF'}
+                    </span>
+                    <span className="xl:hidden">
+                      {customCursorEnabled ? 'Kursor ON' : 'Kursor OFF'}
+                    </span>
+                  </button>
+                )}
+                <LiveWibClock />
+                <button
+                  type="button"
+                  onClick={() => setPowerModalOpen(true)}
+                  title={isAdminMode ? 'Keluar & Tutup Sesi Admin' : 'Power Off / Layar Siaga'}
+                  aria-label="Power Off / Keluar"
+                  className="lg-power-btn w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0"
+                >
+                  <Power className="w-4 h-4 shrink-0" />
+                </button>
+              </div>
+            </header>
+          )}
+
+          {/* TOAST FEEDBACK */}
+          {toastMessage && (
+            <div
+              className={`no-print fixed z-[65] flex items-center gap-2 px-4 py-2.5 lg-glass-modal text-xs font-medium st-text-primary rounded-2xl ${
+                isMobileLayout && activeTab === 'editor'
+                  ? 'bottom-[4.75rem] left-3 right-3 max-w-[400px] mx-auto'
+                  : 'bottom-5 right-5 max-w-md'
+              }`}
+            >
+              <Check className="w-4 h-4 text-emerald-500 night:text-amber-400 dark:text-sky-400 shrink-0" />
+              <span>{toastMessage}</span>
+            </div>
+          )}
 
       {/* MAIN CONTENT */}
       {activeTab === 'pegawai' && (
-        <main className="flex-1 no-print">
+        <main className={`flex-1 no-print ${!isMobileLayout ? 'lg-glass-card rounded-3xl overflow-hidden' : 'mx-2 mt-2 mb-4 lg-glass-card rounded-3xl overflow-hidden'}`}>
           <PegawaiManager
             directory={directory}
             onAddPegawai={(peg) => {
@@ -2810,7 +3245,7 @@ export default function App() {
       )}
 
       {activeTab === 'sheets' && (
-        <main className="flex-1 no-print">
+        <main className={`flex-1 no-print ${!isMobileLayout ? 'lg-glass-card rounded-3xl overflow-hidden' : 'mx-2 mt-2 mb-4 lg-glass-card rounded-3xl overflow-hidden'}`}>
           <TrackingSheetsManager
             googleUser={googleUser}
             needsAuth={needsAuth}
@@ -2879,7 +3314,7 @@ export default function App() {
       )}
 
       {activeTab === 'arsip' && (
-        <main className="flex-1 no-print">
+        <main className={`flex-1 no-print ${!isMobileLayout ? 'lg-glass-card rounded-3xl overflow-hidden' : 'mx-2 mt-2 mb-4 lg-glass-card rounded-3xl overflow-hidden'}`}>
           <ArsipManager
             arsipList={arsipList}
             onLoadArsip={(item) => {
@@ -2905,17 +3340,17 @@ export default function App() {
       <main
         className={`flex-1 flex flex-col ${
           !isMobileLayout
-            ? 'lg:grid lg:grid-cols-[490px_1fr] xl:grid-cols-[520px_1fr]'
-            : ''
+            ? 'lg:grid lg:grid-cols-[460px_1fr] xl:grid-cols-[495px_1fr] gap-3.5 print:block print:gap-0'
+            : 'mt-2'
         } ${activeTab !== 'editor' ? 'hidden print:block' : ''}`}
       >
-        {/* LEFT PANE: FORM STUDIO */}
+        {/* LEFT PANE: FORM STUDIO (Floating Glass Card) */}
         <section
-          className={`no-print st-surface ${
+          className={`no-print ${
             !isMobileLayout
-              ? 'border-r lg:h-[calc(100vh-3.5rem)] lg:overflow-y-auto block'
+              ? 'lg-glass-card rounded-3xl lg:h-[calc(100vh-5.75rem)] lg:overflow-y-auto block'
               : mobilePane === 'form'
-                ? 'block flex-1'
+                ? 'block flex-1 mx-2 mb-2 lg-glass-card rounded-3xl'
                 : 'hidden'
           }`}
         >
@@ -2953,7 +3388,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleResetBlank}
-                  className="min-h-[34px] inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 night:text-[#3b3228] dark:text-slate-200 st-surface-muted border st-border rounded-lg hover:opacity-90 transition-colors whitespace-nowrap shrink-0"
+                  className="min-h-[34px] inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 night:text-amber-50 dark:text-slate-200 st-surface-muted border st-border rounded-lg hover:opacity-90 transition-colors whitespace-nowrap shrink-0"
                   title="Kosongkan seluruh formulir untuk membuat Surat Tugas kegiatan baru dengan ID baru"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
@@ -2974,8 +3409,8 @@ export default function App() {
                     onClick={() => handleKriteriaChange(key)}
                     className={`min-h-[40px] py-2 px-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
                       surat.kriteria === key
-                        ? 'st-surface text-[#0B5D3B] dark:text-emerald-400 shadow-xs'
-                        : 'st-text-secondary hover:text-slate-900 night:hover:text-[#3b3228] dark:hover:text-slate-100'
+                        ? 'st-surface text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 shadow-xs'
+                        : 'st-text-secondary hover:text-slate-900 night:hover:text-amber-50 dark:hover:text-slate-100'
                     }`}
                   >
                     {label}
@@ -3082,7 +3517,7 @@ export default function App() {
                         gunakanMenimbangCustom: e.target.checked,
                       }))
                     }
-                    className="rounded border-slate-300 night:border-[#d3c096] dark:border-slate-600 text-[#0B5D3B] focus:ring-[#0B5D3B]"
+                    className="rounded border-slate-300 night:border-amber-500/30 dark:border-slate-600 text-[#0B5D3B] focus:ring-[#0B5D3B]"
                   />
                   Ubah redaksi lengkap Menimbang huruf a secara manual
                 </label>
@@ -3174,7 +3609,7 @@ export default function App() {
                       setDirTargetIndex(surat.kriteria === 'sendiri' ? 0 : null);
                       setDirModalOpen(true);
                     }}
-                    className="min-h-[40px] inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 night:bg-emerald-900/15 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-950/80 rounded-md transition-colors whitespace-nowrap shrink-0"
+                    className="min-h-[40px] inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-300 bg-emerald-50 night:bg-emerald-500/16 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-950/80 rounded-md transition-colors whitespace-nowrap shrink-0"
                   >
                     <Users className="w-3.5 h-3.5" />
                     Buka Direktori ({unifiedPersonelList.length.toLocaleString('id-ID')})
@@ -3257,7 +3692,7 @@ export default function App() {
                 {(quickSearchFocused || quickPersonelQuery.trim().length > 0) &&
                   (quickPersonelQuery.trim().length > 0 ||
                     quickPersonelFilter !== 'ALL') && (
-                    <div className="st-surface border st-border rounded-lg divide-y divide-slate-100 night:divide-[#e4d5b3] dark:divide-slate-700/70 max-h-64 overflow-y-auto shadow-sm">
+                    <div className="st-surface border st-border rounded-lg divide-y divide-slate-100 night:divide-amber-500/15 dark:divide-slate-700/70 max-h-64 overflow-y-auto shadow-sm">
                       {quickPersonelSuggestions.length === 0 ? (
                         <div className="p-3 text-center space-y-2">
                           <p className="text-xs st-text-muted">
@@ -3300,7 +3735,7 @@ export default function App() {
                           return (
                             <div
                               key={`qs-${sug.id}-${sug.nama}`}
-                              className="px-3 py-2 hover:bg-slate-50 night:hover:bg-[#f5ecd5] dark:hover:bg-slate-800/60 transition-colors"
+                              className="px-3 py-2 hover:bg-slate-50 night:hover:bg-amber-500/15 dark:hover:bg-slate-800/60 transition-colors"
                             >
                               <div className="flex items-start justify-between gap-2">
                                 <button
@@ -3522,7 +3957,7 @@ export default function App() {
                               setDirTargetIndex(idx);
                               setDirModalOpen(true);
                             }}
-                            className="text-xs font-medium text-[#0B5D3B] dark:text-emerald-400 hover:underline whitespace-nowrap shrink-0"
+                            className="text-xs font-medium text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 hover:underline whitespace-nowrap shrink-0"
                           >
                             Isi dari Direktori
                           </button>
@@ -3533,7 +3968,7 @@ export default function App() {
                             type="button"
                             onClick={() => handleSavePegawaiToDirectory(peg)}
                             title="Simpan personel ini ke memori personel lokal"
-                            className="inline-flex items-center gap-1 text-xs font-medium st-text-secondary hover:text-slate-900 night:hover:text-[#3b3228] dark:hover:text-slate-100 whitespace-nowrap shrink-0"
+                            className="inline-flex items-center gap-1 text-xs font-medium st-text-secondary hover:text-slate-900 night:hover:text-amber-50 dark:hover:text-slate-100 whitespace-nowrap shrink-0"
                           >
                             <UserCheck className="w-3 h-3" />
                             Simpan
@@ -3613,7 +4048,7 @@ export default function App() {
                             className="w-full px-2.5 py-1.5 text-sm st-input border rounded-md focus:outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 focus:border-[#0B5D3B]"
                           />
                           {inlineSuggestions.length > 0 && (
-                            <div className="absolute left-0 right-0 z-20 mt-1 st-surface border st-border rounded-lg shadow-lg divide-y divide-slate-100 night:divide-[#e4d5b3] dark:divide-slate-700/70 max-h-52 overflow-y-auto">
+                            <div className="absolute left-0 right-0 z-20 mt-1 st-surface border st-border rounded-lg shadow-lg divide-y divide-slate-100 night:divide-amber-500/15 dark:divide-slate-700/70 max-h-52 overflow-y-auto">
                               {inlineSuggestions.map((sug) => {
                                 const kat: PersonelKategori =
                                   sug.kategori || 'ASN_KEMENAG';
@@ -3634,7 +4069,7 @@ export default function App() {
                                       });
                                       setActiveNamaSuggestIndex(null);
                                     }}
-                                    className="w-full text-left px-3 py-2 hover:bg-slate-50 night:hover:bg-[#f5ecd5] dark:hover:bg-slate-800/60 transition-colors"
+                                    className="w-full text-left px-3 py-2 hover:bg-slate-50 night:hover:bg-amber-500/15 dark:hover:bg-slate-800/60 transition-colors"
                                   >
                                     <div className="flex flex-wrap items-center gap-1.5">
                                       <span className="text-xs font-semibold st-text-primary">
@@ -3742,7 +4177,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleAddPegawaiSlot}
-                  className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs font-semibold text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50/80 night:bg-emerald-900/15 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/70 border border-dashed border-emerald-300 dark:border-emerald-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                  className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs font-semibold text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-300 bg-emerald-50/80 night:bg-emerald-500/16 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/70 border border-dashed border-emerald-300 dark:border-emerald-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
                 >
                   <Plus className="w-4 h-4" />
                   Tambah Pegawai yang Berangkat
@@ -3787,7 +4222,7 @@ export default function App() {
                             modeSrikandi: e.target.checked,
                           }))
                         }
-                        className="mt-0.5 rounded border-slate-300 night:border-[#d3c096] dark:border-slate-600 text-[#0B5D3B] focus:ring-[#0B5D3B]"
+                        className="mt-0.5 rounded border-slate-300 night:border-amber-500/30 dark:border-slate-600 text-[#0B5D3B] focus:ring-[#0B5D3B]"
                       />
                       <div>
                         <div className="text-xs font-semibold st-text-primary">
@@ -3869,7 +4304,7 @@ export default function App() {
 
                     {surat.kopVarian === 'manual' && (
                       <div className="mt-2.5 p-3 rounded-lg border border-emerald-200/80 dark:border-emerald-800/40 bg-emerald-50/40 night:bg-emerald-950/20 dark:bg-emerald-950/30 space-y-2.5">
-                        <div className="flex items-center justify-between text-[11px] font-semibold text-[#0B5D3B] dark:text-emerald-300">
+                        <div className="flex items-center justify-between text-[11px] font-semibold text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-300">
                           <span>Pengaturan Kontak Manual Kop Surat:</span>
                           <button
                             type="button"
@@ -3982,15 +4417,15 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleSaveToDraft}
-                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold st-text-primary st-surface border rounded-lg hover:bg-slate-50 night:hover:bg-[#efe3c4] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold st-text-primary st-surface border rounded-lg hover:bg-slate-50 night:hover:bg-amber-500/18 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
               >
-                <Save className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400" />
+                <Save className="w-3.5 h-3.5 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400" />
                 Simpan ke Draft
               </button>
               <button
                 type="button"
                 onClick={() => handleOpenSpd(surat)}
-                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-amber-900 dark:text-amber-200 bg-amber-50 night:bg-amber-900/20 dark:bg-amber-950/60 border border-amber-300/80 dark:border-amber-700/60 rounded-lg hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors whitespace-nowrap shrink-0"
+                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-amber-900 night:text-amber-200 dark:text-amber-200 bg-amber-50 night:bg-amber-500/18 dark:bg-amber-950/60 border border-amber-300/80 dark:border-amber-700/60 rounded-lg hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors whitespace-nowrap shrink-0"
                 title="Buat SPD (Surat Perjalanan Dinas) dari Surat Tugas ini"
               >
                 <Briefcase className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
@@ -4009,17 +4444,17 @@ export default function App() {
 
         {/* RIGHT PANE: LIVE A4 PREVIEW CANVAS */}
         <section
-          className={`st-desk flex flex-col print-only-container ${
+          className={`flex flex-col print-only-container ${
             !isMobileLayout
-              ? 'lg:h-[calc(100vh-3.5rem)] flex'
+              ? 'lg-glass-card rounded-3xl overflow-hidden lg:h-[calc(100vh-5.75rem)] flex'
               : mobilePane === 'preview'
-                ? 'flex flex-1 min-w-0'
+                ? 'flex flex-1 min-w-0 mx-2 mb-2 lg-glass-card rounded-3xl overflow-hidden'
                 : 'hidden'
           }`}
         >
           {/* WORKSPACE TOOLBAR */}
           <div
-            className={`no-print relative z-30 overflow-visible st-surface border-b ${
+            className={`no-print relative z-30 overflow-visible border-b st-border bg-white/40 night:bg-[#2a1a0e]/45 dark:bg-slate-900/40 backdrop-blur-md ${
               isMobileLayout
                 ? 'px-3 py-2.5 flex flex-col gap-2 w-full'
                 : 'px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5'
@@ -4088,7 +4523,7 @@ export default function App() {
                     className={`min-h-[34px] sm:min-h-0 px-2 py-1 text-xs font-mono-tabular rounded transition-colors text-center ${
                       zoom === z
                         ? 'st-surface st-text-primary shadow-xs font-medium'
-                        : 'st-text-muted hover:text-slate-900 night:hover:text-[#3b3228] dark:hover:text-slate-100'
+                        : 'st-text-muted hover:text-slate-900 night:hover:text-amber-50 dark:hover:text-slate-100'
                     }`}
                   >
                     {Math.round(z * 100)}%
@@ -4106,16 +4541,16 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleSaveToDraft}
-                  className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium st-text-primary st-surface border rounded-lg hover:bg-slate-50 night:hover:bg-[#efe3c4] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+                  className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium st-text-primary st-surface border rounded-lg hover:bg-slate-50 night:hover:bg-amber-500/18 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
                 >
-                  <Save className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400 shrink-0" />
+                  <Save className="w-3.5 h-3.5 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 shrink-0" />
                   <span className="truncate">Simpan ke Draft</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => handleOpenSpd(surat)}
-                  className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-amber-900 dark:text-amber-200 bg-amber-50 night:bg-amber-900/20 dark:bg-amber-950/60 border border-amber-300/80 dark:border-amber-700/60 rounded-lg hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors whitespace-nowrap shrink-0"
+                  className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-amber-900 night:text-amber-200 dark:text-amber-200 bg-amber-50 night:bg-amber-500/18 dark:bg-amber-950/60 border border-amber-300/80 dark:border-amber-700/60 rounded-lg hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors whitespace-nowrap shrink-0"
                   title="Buat SPD (Surat Perjalanan Dinas) dari Surat Tugas ini"
                 >
                   <Briefcase className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0" />
@@ -4151,15 +4586,15 @@ export default function App() {
         {isMobileLayout && (
           <nav
             aria-label="Navigasi editor surat"
-            className="no-print sticky bottom-0 z-30 mt-auto st-surface border-t st-border px-2.5 py-1 grid grid-cols-2 gap-2 shadow-[0_-4px_12px_rgba(15,23,42,0.06)]"
+            className="no-print sticky bottom-2 z-30 mt-auto mx-2 mb-2 lg-glass-header rounded-2xl px-2 py-1.5 grid grid-cols-2 gap-2"
           >
             <button
               type="button"
               onClick={() => setMobilePane('form')}
-              className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 px-2 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+              className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 px-2 py-2 text-xs font-semibold rounded-xl transition-all whitespace-nowrap ${
                 mobilePane === 'form'
-                  ? 'bg-[#0B5D3B] text-white shadow-xs'
-                  : 'st-surface-muted st-text-secondary border'
+                  ? 'lg-nav-active'
+                  : 'st-surface-muted st-text-secondary border st-border'
               }`}
             >
               <FilePenLine className="w-4 h-4 shrink-0" />
@@ -4168,10 +4603,10 @@ export default function App() {
             <button
               type="button"
               onClick={() => setMobilePane('preview')}
-              className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 px-2 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+              className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 px-2 py-2 text-xs font-semibold rounded-xl transition-all whitespace-nowrap ${
                 mobilePane === 'preview'
-                  ? 'bg-[#0B5D3B] text-white shadow-xs'
-                  : 'st-surface-muted st-text-secondary border'
+                  ? 'lg-nav-active'
+                  : 'st-surface-muted st-text-secondary border st-border'
               }`}
             >
               <Eye className="w-4 h-4 shrink-0" />
@@ -4180,6 +4615,7 @@ export default function App() {
           </nav>
         )}
       </main>
+      </div>
 
       {/* DIRECTORY PICKER MODAL */}
       <PegawaiDirectoryModal
@@ -4296,16 +4732,79 @@ export default function App() {
         }}
       />
 
+      {/* SPD ALREADY EXISTS CHOICE MODAL */}
+      <SpdAlreadyExistsModal
+        isOpen={spdExistsModal !== null}
+        surat={spdExistsModal?.surat || null}
+        record={spdExistsModal?.record || null}
+        busyFormat={spdRedownloadBusy}
+        onRedownloadDocx={(rec) => void handleRedownloadSpdDocx(rec)}
+        onRedownloadPdf={(rec) => void handleRedownloadSpdPdf(rec)}
+        onEditRegenerate={(rec) => {
+          const target = spdExistsModal?.surat || null;
+          setSpdExistsModal(null);
+          if (target) {
+            setSpdEditInitialData(rec.spd);
+            setSpdModalSurat(target);
+          }
+        }}
+        onCancel={() => setSpdExistsModal(null)}
+      />
+
       {/* SPD GENERATOR MODAL */}
       {spdModalSurat && (
         <SpdGeneratorModal
           isOpen={spdModalSurat !== null}
           surat={spdModalSurat}
-          onClose={() => setSpdModalSurat(null)}
+          initialSpdData={spdEditInitialData}
+          onClose={() => {
+            setSpdModalSurat(null);
+            setSpdEditInitialData(null);
+          }}
           onAutoSyncSpd={handleAutoSyncSpd}
+          onSpdExported={(exportedSpd, format) =>
+            handleSpdExported(spdModalSurat, exportedSpd, format)
+          }
           showToast={showToast}
         />
       )}
+
+      {/* OFFSCREEN SPD HOST FOR DIRECT PDF RE-DOWNLOAD WITHOUT GOOGLE SHEETS WRITE */}
+      {directSpdPdfTarget && (
+        <div
+          id="spd-redownload-pdf-host"
+          aria-hidden="true"
+          className="fixed -left-[100000px] top-0 pointer-events-none opacity-0 no-print"
+        >
+          {(directSpdPdfTarget.formatMode === 'per_file'
+            ? directSpdPdfTarget.pegawaiList.length > 0
+              ? directSpdPdfTarget.pegawaiList
+              : [{ id: '1', nama: '-', nip: '-', pangkatGolongan: '-', jabatan: '-' }]
+            : [
+                directSpdPdfTarget.pegawaiList[0] || {
+                  id: '1',
+                  nama: '-',
+                  nip: '-',
+                  pangkatGolongan: '-',
+                  jabatan: '-',
+                },
+              ]
+          ).map((pegTarget, idx) => (
+            <SpdPagePair
+              key={`spd-redl-${pegTarget.id || idx}-${idx}`}
+              formData={directSpdPdfTarget}
+              pegawaiTarget={pegTarget}
+              followers={
+                directSpdPdfTarget.formatMode === 'gabung'
+                  ? directSpdPdfTarget.pegawaiList.slice(1)
+                  : []
+              }
+              isExportHost
+            />
+          ))}
+        </div>
+      )}
+
       {/* OFFSCREEN SURAT PREVIEW HOST FOR DIRECT PDF DOWNLOAD FROM TRACKING SHEETS */}
       {directPdfTarget && (
         <div
@@ -4322,6 +4821,7 @@ export default function App() {
         </div>
       )}
       </div>
+      <ThemeCursor themeMode={themeMode} enabled={customCursorEnabled} />
     </div>
   );
 }

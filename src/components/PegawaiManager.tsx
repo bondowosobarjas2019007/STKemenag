@@ -311,7 +311,7 @@ export const PegawaiManager: React.FC<PegawaiManagerProps> = ({
             type="button"
             disabled={isParsingPdf}
             onClick={handleTriggerUpload}
-            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-3.5 py-2 text-xs font-semibold text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 night:bg-emerald-900/15 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800 rounded-lg hover:bg-emerald-100 dark:hover:bg-emerald-900/50 disabled:opacity-60 disabled:cursor-wait transition-colors whitespace-nowrap shrink-0"
+            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-3.5 py-2 text-xs font-semibold text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-300 bg-emerald-50 night:bg-emerald-500/16 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800 rounded-lg hover:bg-emerald-100 dark:hover:bg-emerald-900/50 disabled:opacity-60 disabled:cursor-wait transition-colors whitespace-nowrap shrink-0"
           >
             {isParsingPdf ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -332,15 +332,15 @@ export const PegawaiManager: React.FC<PegawaiManagerProps> = ({
       </div>
 
       {isParsingPdf && parseProgress && (
-        <div className="bg-emerald-50/80 night:bg-[#f5ecd5] dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/70 rounded-xl p-4 mb-6">
+        <div className="bg-emerald-50/80 night:bg-[#322013]/75 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/70 rounded-xl p-4 mb-6">
           <div className="flex items-center justify-between gap-4 mb-2">
-            <div className="flex items-center gap-2.5 text-xs font-semibold text-emerald-900 night:text-[#3b3228] dark:text-emerald-200">
-              <Loader2 className="w-4 h-4 animate-spin text-[#0B5D3B] dark:text-emerald-400 shrink-0" />
+            <div className="flex items-center gap-2.5 text-xs font-semibold text-emerald-900 night:text-amber-50 dark:text-emerald-200">
+              <Loader2 className="w-4 h-4 animate-spin text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 shrink-0" />
               <span>
                 Membaca PDF DUK: {parseProgress.fileName}
               </span>
             </div>
-            <span className="text-xs font-mono-tabular text-emerald-800 night:text-[#4e4234] dark:text-emerald-300">
+            <span className="text-xs font-mono-tabular text-emerald-800 night:text-amber-100/90 dark:text-emerald-300">
               {parseProgress.total > 0
                 ? `Halaman ${parseProgress.done} / ${parseProgress.total}`
                 : 'Menyiapkan dokumen...'}
@@ -362,7 +362,7 @@ export const PegawaiManager: React.FC<PegawaiManagerProps> = ({
 
       {parseError && (
         <div className="bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/70 rounded-xl p-4 mb-6 flex items-start justify-between gap-3">
-          <div className="flex items-start gap-2.5 text-xs text-red-800 dark:text-red-200">
+          <div className="flex items-start gap-2.5 text-xs text-red-800 night:text-red-200 dark:text-red-200">
             <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
             <div>
               <p className="font-semibold text-red-900 dark:text-red-100">Gagal Memproses PDF DUK</p>
@@ -384,7 +384,7 @@ export const PegawaiManager: React.FC<PegawaiManagerProps> = ({
         <div className="st-surface border-2 border-[#0B5D3B]/40 dark:border-emerald-700/60 rounded-xl p-5 mb-6 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b st-border">
             <div className="flex items-start gap-3">
-              <div className="p-2 bg-emerald-50 night:bg-emerald-900/15 dark:bg-emerald-950/50 text-[#0B5D3B] dark:text-emerald-400 rounded-lg shrink-0">
+              <div className="p-2 bg-emerald-50 night:bg-emerald-500/16 dark:bg-emerald-950/50 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 rounded-lg shrink-0">
                 <CheckCircle2 className="w-5 h-5" />
               </div>
               <div>
@@ -402,10 +402,10 @@ export const PegawaiManager: React.FC<PegawaiManagerProps> = ({
                     <FileSpreadsheet className="w-3.5 h-3.5 st-text-muted" />
                     {pendingImport.result.pegawaiList.length.toLocaleString('id-ID')} Total Baris
                   </span>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 night:bg-emerald-900/15 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 rounded-md font-mono-tabular">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 night:bg-emerald-500/16 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 rounded-md font-mono-tabular">
                     +{pendingImport.newNipCount.toLocaleString('id-ID')} NIP Baru
                   </span>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 night:bg-amber-900/15 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 rounded-md font-mono-tabular">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 night:bg-amber-500/15 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 rounded-md font-mono-tabular">
                     {pendingImport.updatedNipCount.toLocaleString('id-ID')} NIP Sama (Akan Diperbarui)
                   </span>
                 </div>
@@ -432,7 +432,7 @@ export const PegawaiManager: React.FC<PegawaiManagerProps> = ({
                   <th className="py-2 px-3">Jabatan</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 night:divide-[#e4d5b3] dark:divide-slate-700/70">
+              <tbody className="divide-y divide-slate-100 night:divide-amber-500/15 dark:divide-slate-700/70">
                 {pendingImport.result.pegawaiList.slice(0, 5).map((peg, idx) => (
                   <tr key={peg.id} className="st-surface">
                     <td className="py-2 px-3 text-center st-text-muted font-mono-tabular">
@@ -513,7 +513,7 @@ export const PegawaiManager: React.FC<PegawaiManagerProps> = ({
             </button>
           </div>
           {editingId && (
-            <div className="mb-4 px-3.5 py-2.5 bg-amber-50 night:bg-[#f5ecd5] dark:bg-amber-950/35 border border-amber-200 dark:border-amber-700/60 rounded-lg flex items-start gap-2.5 text-xs text-amber-900 night:text-[#4e4234] dark:text-amber-200">
+            <div className="mb-4 px-3.5 py-2.5 bg-amber-50 night:bg-[#322013]/75 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-700/60 rounded-lg flex items-start gap-2.5 text-xs text-amber-900 night:text-amber-100/90 dark:text-amber-200">
               <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
               <span>
                 Anda sedang mengubah data pegawai secara manual. Pastikan Nama, NIP, Pangkat/Golongan, dan Jabatan sudah sesuai dokumen resmi sebelum menyimpan.
@@ -680,9 +680,9 @@ export const PegawaiManager: React.FC<PegawaiManagerProps> = ({
                     <th className="py-2.5 px-4 text-right w-44">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 night:divide-[#e4d5b3] dark:divide-slate-700/70 text-sm">
+                <tbody className="divide-y divide-slate-100 night:divide-amber-500/15 dark:divide-slate-700/70 text-sm">
                   {visibleRows.map((peg, index) => (
-                    <tr key={peg.id} className="hover:bg-slate-50/80 night:hover:bg-[#f5ecd5] dark:hover:bg-slate-800/60 transition-colors">
+                    <tr key={peg.id} className="hover:bg-slate-50/80 night:hover:bg-amber-500/15 dark:hover:bg-slate-800/60 transition-colors">
                       <td className="py-2.5 px-4 text-center text-xs st-text-muted font-mono-tabular align-top">
                         {pageStart + index + 1}
                       </td>
@@ -704,7 +704,7 @@ export const PegawaiManager: React.FC<PegawaiManagerProps> = ({
                             type="button"
                             onClick={() => onUsePegawaiInSurat(peg)}
                             title="Masukkan ke Surat Tugas aktif"
-                            className="min-h-[40px] inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 night:bg-emerald-900/15 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 rounded-md transition-colors whitespace-nowrap shrink-0"
+                            className="min-h-[40px] inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-300 bg-emerald-50 night:bg-emerald-500/16 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 rounded-md transition-colors whitespace-nowrap shrink-0"
                           >
                             <UserPlus className="w-3.5 h-3.5" />
                             Pakai
@@ -782,7 +782,7 @@ export const PegawaiManager: React.FC<PegawaiManagerProps> = ({
               isMobileLayout ? 'h-full rounded-none border-0' : 'rounded-xl border shadow-xl max-w-md'
             }`}
           >
-            <div className="px-4 sm:px-5 py-3.5 border-b st-border flex items-center justify-between bg-amber-50/70 night:bg-[#f5ecd5] dark:bg-amber-950/35 shrink-0">
+            <div className="px-4 sm:px-5 py-3.5 border-b st-border flex items-center justify-between bg-amber-50/70 night:bg-[#322013]/75 dark:bg-amber-950/35 shrink-0">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
                   <AlertTriangle className="w-4 h-4" />
@@ -810,7 +810,7 @@ export const PegawaiManager: React.FC<PegawaiManagerProps> = ({
                 <div className="st-text-secondary">{editWarningTarget.pangkatGolongan}</div>
                 <div className="st-text-muted">{editWarningTarget.jabatan}</div>
               </div>
-              <p className="text-amber-800 night:text-[#4e4234] dark:text-amber-200 bg-amber-50 night:bg-[#f5ecd5] dark:bg-amber-950/35 border border-amber-200 dark:border-amber-700/60 rounded-lg p-3 leading-relaxed">
+              <p className="text-amber-800 night:text-amber-100/90 dark:text-amber-200 bg-amber-50 night:bg-[#322013]/75 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-700/60 rounded-lg p-3 leading-relaxed">
                 Perubahan manual akan langsung dipakai sebagai data pengisian Surat Tugas. Untuk pembaruan massal sesuai SK/SISDM terbaru, gunakan tombol <strong>Update DUK (PDF)</strong>.
               </p>
             </div>
@@ -855,14 +855,14 @@ export const PegawaiManager: React.FC<PegawaiManagerProps> = ({
               className={`px-4 sm:px-5 py-3.5 border-b st-border flex items-center justify-between shrink-0 ${
                 deleteConfirm.step === 2
                   ? 'bg-red-50 dark:bg-red-950/40'
-                  : 'bg-amber-50/70 night:bg-[#f5ecd5] dark:bg-amber-950/35'
+                  : 'bg-amber-50/70 night:bg-[#322013]/75 dark:bg-amber-950/35'
               }`}
             >
               <div className="flex items-center gap-2.5">
                 <div
                   className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
                     deleteConfirm.step === 2
-                      ? 'bg-red-100 dark:bg-red-900/50 text-red-700 dark:text-red-300'
+                      ? 'bg-red-100 dark:bg-red-900/50 text-red-700 night:text-red-300 dark:text-red-300'
                       : 'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300'
                   }`}
                 >
@@ -966,14 +966,14 @@ export const PegawaiManager: React.FC<PegawaiManagerProps> = ({
               className={`px-4 sm:px-5 py-3.5 border-b st-border flex items-center justify-between shrink-0 ${
                 dukConfirm.step === 2
                   ? 'bg-red-50 dark:bg-red-950/40'
-                  : 'bg-amber-50/70 night:bg-[#f5ecd5] dark:bg-amber-950/35'
+                  : 'bg-amber-50/70 night:bg-[#322013]/75 dark:bg-amber-950/35'
               }`}
             >
               <div className="flex items-center gap-2.5">
                 <div
                   className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
                     dukConfirm.step === 2
-                      ? 'bg-red-100 dark:bg-red-900/50 text-red-700 dark:text-red-300'
+                      ? 'bg-red-100 dark:bg-red-900/50 text-red-700 night:text-red-300 dark:text-red-300'
                       : 'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300'
                   }`}
                 >
@@ -1021,7 +1021,7 @@ export const PegawaiManager: React.FC<PegawaiManagerProps> = ({
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="st-text-muted">Data dari PDF Baru:</span>
-                  <span className="font-mono-tabular font-semibold text-[#0B5D3B] dark:text-emerald-400">
+                  <span className="font-mono-tabular font-semibold text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400">
                     {pendingImport.result.pegawaiList.length.toLocaleString('id-ID')} pegawai (+{pendingImport.newNipCount.toLocaleString('id-ID')} baru, {pendingImport.updatedNipCount.toLocaleString('id-ID')} diperbarui)
                   </span>
                 </div>
