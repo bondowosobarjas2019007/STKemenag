@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   Briefcase,
@@ -550,6 +550,53 @@ export default function App() {
   const sidebarExpanded = sidebarPinned || sidebarHovered;
   const roleMenuRef = useRef<HTMLDivElement | null>(null);
   const adminWelcomedEmailRef = useRef<string | null>(null);
+  const navContainerRef = useRef<HTMLElement | null>(null);
+  const navItemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [navPillStyle, setNavPillStyle] = useState<{
+    top: number;
+    height: number;
+    ready: boolean;
+  }>({ top: 0, height: 44, ready: false });
+
+  const updateNavPill = useCallback(() => {
+    const activeEl = navItemRefs.current[activeTab];
+    if (!activeEl) return;
+    const nextTop = activeEl.offsetTop;
+    const nextHeight = activeEl.offsetHeight;
+    setNavPillStyle((prev) => {
+      if (prev.ready && prev.top === nextTop && prev.height === nextHeight) {
+        return prev;
+      }
+      return { top: nextTop, height: nextHeight, ready: true };
+    });
+  }, [activeTab]);
+
+  useLayoutEffect(() => {
+    if (isMobileLayout) return;
+    updateNavPill();
+
+    const navEl = navContainerRef.current;
+    if (!navEl) return;
+
+    const handleResize = () => updateNavPill();
+    window.addEventListener('resize', handleResize);
+
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(() => {
+        updateNavPill();
+      });
+      observer.observe(navEl);
+      Object.values(navItemRefs.current).forEach((el) => {
+        if (el) observer?.observe(el);
+      });
+    }
+
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      observer?.disconnect();
+    };
+  }, [activeTab, sidebarExpanded, isMobileLayout, directory.length, arsipList.length, updateNavPill]);
 
   const handleToggleSidebarPin = () => {
     setSidebarPinned((prev) => {
@@ -2806,44 +2853,42 @@ export default function App() {
 
               {/* Primary Navigation */}
               <nav
+                ref={navContainerRef}
                 aria-label="Menu utama"
                 className={`relative mt-4 w-full flex flex-col gap-2 ${
                   sidebarExpanded ? 'items-stretch' : 'items-center'
                 }`}
               >
-                {/* Sliding Active Pill Indicator (GPU-accelerated vertical glide) */}
-                {(() => {
-                  const activeIdx = Math.max(
-                    0,
-                    navItems.findIndex((item) => item.id === activeTab)
-                  );
-                  return (
-                    <span
-                      aria-hidden="true"
-                      className={`lg-sidebar-sliding-pill ${
-                        sidebarExpanded
-                          ? 'left-0 w-full ml-0'
-                          : 'left-1/2 w-11 -ml-[22px]'
-                      }`}
-                      style={{
-                        transform: `translate3d(0, ${activeIdx * 52}px, 0)`,
-                      }}
-                    />
-                  );
-                })()}
+                {/* Sliding Active Pill Indicator (measured dynamically via offsetTop & offsetHeight) */}
+                <span
+                  aria-hidden="true"
+                  className={`lg-sidebar-sliding-pill ${
+                    sidebarExpanded
+                      ? 'left-0 w-full ml-0'
+                      : 'left-1/2 w-11 -ml-[1.375rem]'
+                  }`}
+                  style={{
+                    height: `${navPillStyle.height}px`,
+                    transform: `translate3d(0, ${navPillStyle.top}px, 0)`,
+                    opacity: navPillStyle.ready ? 1 : 0,
+                  }}
+                />
                 {navItems.map(({ id, label, meta, Icon }) => {
                   const isActive = activeTab === id;
                   return (
                     <button
                       key={id}
+                      ref={(el) => {
+                        navItemRefs.current[id] = el;
+                      }}
                       type="button"
                       onClick={() => setActiveTab(id)}
                       title={meta ? `${label} (${meta})` : label}
                       aria-current={isActive ? 'page' : undefined}
-                      className={`group relative z-10 rounded-xl text-xs font-semibold ${
+                      className={`group relative z-10 rounded-xl text-xs font-semibold flex items-center ${
                         sidebarExpanded
-                          ? 'w-full px-3 h-11 flex items-center justify-start gap-3 whitespace-nowrap overflow-hidden'
-                          : 'w-11 h-11 mx-auto p-0 flex items-center justify-center'
+                          ? 'w-full px-3 h-11 justify-start gap-3 whitespace-nowrap overflow-hidden'
+                          : 'w-11 h-11 mx-auto p-0 justify-center'
                       } ${isActive ? 'lg-nav-item-active' : 'lg-nav-item-idle'}`}
                     >
                       <span
@@ -2856,11 +2901,11 @@ export default function App() {
                         <Icon className="w-5 h-5 shrink-0" />
                       </span>
                       {sidebarExpanded && (
-                        <span className="flex-1 flex items-center justify-between gap-2 min-w-0">
-                          <span className="truncate">{label}</span>
+                        <span className="flex-1 flex items-center justify-between gap-2 min-w-0 leading-none">
+                          <span className="truncate leading-normal">{label}</span>
                           {meta && (
                             <span
-                              className={`text-[10.5px] font-mono-tabular font-semibold shrink-0 ${
+                              className={`text-[10.5px] font-mono-tabular font-semibold leading-none shrink-0 ${
                                 isActive ? 'text-white/95' : 'st-text-muted'
                               }`}
                             >

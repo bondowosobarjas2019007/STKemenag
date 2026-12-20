@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { User } from 'firebase/auth';
 import {
   AlertCircle,
@@ -162,9 +163,13 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
     rowKey: string;
     type: 'download' | 'actions';
     top: number;
-    bottom: number;
-    right: number;
-    openUpward: boolean;
+    left: number;
+    triggerRect: {
+      top: number;
+      bottom: number;
+      left: number;
+      right: number;
+    };
     row: TrackedSuratRow & { isLocalMigrasiOnly?: boolean };
     resolvedDraft: SuratTugasData;
     hasPegawaiForSpd: boolean;
@@ -172,6 +177,36 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
     downloadCheck: ReturnType<typeof validateTrackedRowForDirectDownload>;
   } | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+
+  const computePortalMenuPosition = (
+    rect: { top: number; bottom: number; left: number; right: number },
+    menuWidth: number,
+    menuHeight: number
+  ) => {
+    const left = Math.max(
+      8,
+      Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8)
+    );
+    const shouldFlipUp = rect.bottom + menuHeight + 12 > window.innerHeight;
+    const top = shouldFlipUp
+      ? Math.max(8, rect.top - menuHeight - 6)
+      : rect.bottom + 6;
+    return { top, left };
+  };
+
+  useLayoutEffect(() => {
+    if (!openMenu || !menuRef.current) return;
+    const { width, height } = menuRef.current.getBoundingClientRect();
+    if (width <= 0 || height <= 0) return;
+    const next = computePortalMenuPosition(openMenu.triggerRect, width, height);
+    if (Math.abs(next.top - openMenu.top) > 0.5 || Math.abs(next.left - openMenu.left) > 0.5) {
+      setOpenMenu((prev) =>
+        prev && prev.rowKey === openMenu.rowKey && prev.type === openMenu.type
+          ? { ...prev, top: next.top, left: next.left }
+          : prev
+      );
+    }
+  }, [openMenu]);
 
   useEffect(() => {
     if (!openMenu) return;
@@ -199,14 +234,19 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
     document.addEventListener('mousedown', handlePointerDown);
     document.addEventListener('touchstart', handlePointerDown);
     document.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('scroll', handleScrollOrResize, true);
+    window.addEventListener('scroll', handleScrollOrResize, {
+      capture: true,
+      passive: true,
+    });
     window.addEventListener('resize', handleScrollOrResize);
 
     return () => {
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('touchstart', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('scroll', handleScrollOrResize, true);
+      window.removeEventListener('scroll', handleScrollOrResize, {
+        capture: true,
+      });
       window.removeEventListener('resize', handleScrollOrResize);
     };
   }, [openMenu]);
@@ -1218,15 +1258,19 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                                         return;
                                       }
                                       const rect = e.currentTarget.getBoundingClientRect();
-                                      const spaceBelow = window.innerHeight - rect.bottom;
-                                      const openUpward = spaceBelow < 130 && rect.top > 130;
+                                      const triggerRect = {
+                                        top: rect.top,
+                                        bottom: rect.bottom,
+                                        left: rect.left,
+                                        right: rect.right,
+                                      };
+                                      const pos = computePortalMenuPosition(triggerRect, 205, 88);
                                       setOpenMenu({
                                         rowKey,
                                         type: 'download',
-                                        top: rect.bottom + 6,
-                                        bottom: window.innerHeight - rect.top + 6,
-                                        right: Math.max(8, window.innerWidth - rect.right),
-                                        openUpward,
+                                        top: pos.top,
+                                        left: pos.left,
+                                        triggerRect,
                                         row,
                                         resolvedDraft,
                                         hasPegawaiForSpd,
@@ -1272,15 +1316,19 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
                                       return;
                                     }
                                     const rect = e.currentTarget.getBoundingClientRect();
-                                    const spaceBelow = window.innerHeight - rect.bottom;
-                                    const openUpward = spaceBelow < 210 && rect.top > 210;
+                                    const triggerRect = {
+                                      top: rect.top,
+                                      bottom: rect.bottom,
+                                      left: rect.left,
+                                      right: rect.right,
+                                    };
+                                    const pos = computePortalMenuPosition(triggerRect, 205, 168);
                                     setOpenMenu({
                                       rowKey,
                                       type: 'actions',
-                                      top: rect.bottom + 6,
-                                      bottom: window.innerHeight - rect.top + 6,
-                                      right: Math.max(8, window.innerWidth - rect.right),
-                                      openUpward,
+                                      top: pos.top,
+                                      left: pos.left,
+                                      triggerRect,
                                       row,
                                       resolvedDraft,
                                       hasPegawaiForSpd,
@@ -1707,119 +1755,120 @@ export const TrackingSheetsManager: React.FC<TrackingSheetsManagerProps> = ({
           </div>
         </div>
       )}
-      {openMenu && (
-        <div
-          ref={menuRef}
-          role="menu"
-          style={{
-            position: 'fixed',
-            right: `${openMenu.right}px`,
-            ...(openMenu.openUpward
-              ? { bottom: `${openMenu.bottom}px` }
-              : { top: `${openMenu.top}px` }),
-          }}
-          className="z-50 min-w-[205px] st-surface border st-border rounded-lg shadow-xl py-1.5 text-left"
-        >
-          {openMenu.type === 'download' ? (
-            <>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  const target = openMenu;
-                  setOpenMenu(null);
-                  void handleDirectDownload(target.row, target.rowKey, 'docx');
-                }}
-                className="w-full px-3.5 py-2 text-xs font-medium st-text-primary hover:bg-sky-50 night:hover:bg-amber-500/16 dark:hover:bg-slate-800 flex items-center gap-2.5 transition-colors"
-              >
-                <FileText className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
-                <span>Unduh Word (.docx)</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  const target = openMenu;
-                  setOpenMenu(null);
-                  void handleDirectDownload(target.row, target.rowKey, 'pdf');
-                }}
-                className="w-full px-3.5 py-2 text-xs font-medium st-text-primary hover:bg-emerald-50 night:hover:bg-amber-500/16 dark:hover:bg-slate-800 flex items-center gap-2.5 transition-colors"
-              >
-                <FileText className="w-3.5 h-3.5 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 shrink-0" />
-                <span>Unduh PDF (.pdf)</span>
-              </button>
-            </>
-          ) : (
-            <>
-              {onOpenSpd && openMenu.hasPegawaiForSpd && (
+      {openMenu &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="menu"
+            style={{
+              position: 'fixed',
+              top: `${openMenu.top}px`,
+              left: `${openMenu.left}px`,
+            }}
+            className="z-[9999] min-w-[205px] bg-white night:bg-[#281a10] dark:bg-[#0b241d] text-slate-900 night:text-amber-50 dark:text-emerald-50 border border-emerald-200/90 night:border-amber-500/40 dark:border-emerald-500/40 rounded-xl shadow-2xl py-1.5 text-left"
+          >
+            {openMenu.type === 'download' ? (
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const target = openMenu;
+                    setOpenMenu(null);
+                    void handleDirectDownload(target.row, target.rowKey, 'docx');
+                  }}
+                  className="w-full px-3.5 py-2 text-xs font-medium text-slate-800 night:text-amber-50 dark:text-emerald-50 hover:bg-emerald-50 night:hover:bg-amber-500/20 dark:hover:bg-emerald-500/20 flex items-center gap-2.5 transition-colors"
+                >
+                  <FileText className="w-3.5 h-3.5 text-sky-600 night:text-amber-300 dark:text-sky-400 shrink-0" />
+                  <span>Unduh Word (.docx)</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const target = openMenu;
+                    setOpenMenu(null);
+                    void handleDirectDownload(target.row, target.rowKey, 'pdf');
+                  }}
+                  className="w-full px-3.5 py-2 text-xs font-medium text-slate-800 night:text-amber-50 dark:text-emerald-50 hover:bg-emerald-50 night:hover:bg-amber-500/20 dark:hover:bg-emerald-500/20 flex items-center gap-2.5 transition-colors"
+                >
+                  <FileText className="w-3.5 h-3.5 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 shrink-0" />
+                  <span>Unduh PDF (.pdf)</span>
+                </button>
+              </>
+            ) : (
+              <>
+                {onOpenSpd && openMenu.hasPegawaiForSpd && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      const draft = openMenu.resolvedDraft;
+                      setOpenMenu(null);
+                      onOpenSpd(draft);
+                    }}
+                    className="w-full px-3.5 py-2 text-xs font-medium text-slate-800 night:text-amber-50 dark:text-emerald-50 hover:bg-amber-50 night:hover:bg-amber-500/20 dark:hover:bg-emerald-500/20 flex items-center gap-2.5 transition-colors"
+                  >
+                    <Briefcase className="w-3.5 h-3.5 text-amber-600 night:text-amber-300 dark:text-amber-400 shrink-0" />
+                    <span>Buat SPD</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   role="menuitem"
                   onClick={() => {
                     const draft = openMenu.resolvedDraft;
                     setOpenMenu(null);
-                    onOpenSpd(draft);
+                    onLoadTrackedDraft(draft, !isAdminMode);
                   }}
-                  className="w-full px-3.5 py-2 text-xs font-medium st-text-primary hover:bg-amber-50 night:hover:bg-amber-500/16 dark:hover:bg-slate-800 flex items-center gap-2.5 transition-colors"
+                  className="w-full px-3.5 py-2 text-xs font-medium text-slate-800 night:text-amber-50 dark:text-emerald-50 hover:bg-emerald-50 night:hover:bg-amber-500/20 dark:hover:bg-emerald-500/20 flex items-center gap-2.5 transition-colors"
                 >
-                  <Briefcase className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                  <span>Buat SPD</span>
+                  <FolderOpen className="w-3.5 h-3.5 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 shrink-0" />
+                  <span>{isAdminMode ? 'Buka di Editor' : 'Salin ke Editor'}</span>
                 </button>
-              )}
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  const draft = openMenu.resolvedDraft;
-                  setOpenMenu(null);
-                  onLoadTrackedDraft(draft, !isAdminMode);
-                }}
-                className="w-full px-3.5 py-2 text-xs font-medium st-text-primary hover:bg-emerald-50 night:hover:bg-amber-500/16 dark:hover:bg-slate-800 flex items-center gap-2.5 transition-colors"
-              >
-                <FolderOpen className="w-3.5 h-3.5 text-[#0B5D3B] night:text-emerald-300 dark:text-emerald-400 shrink-0" />
-                <span>{isAdminMode ? 'Buka di Editor' : 'Salin ke Editor'}</span>
-              </button>
 
-              {openMenu.isPotentialDuplicate && onMarkNotDuplicate && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    const targetRow = openMenu.row;
-                    setOpenMenu(null);
-                    setMarkNotDuplicateError(null);
-                    setNotDuplicateConfirm({ row: targetRow, step: 1 });
-                  }}
-                  className="w-full px-3.5 py-2 text-xs font-medium text-sky-700 night:text-sky-300 dark:text-sky-300 hover:bg-sky-50 night:hover:bg-amber-500/16 dark:hover:bg-slate-800 flex items-center gap-2.5 transition-colors"
-                >
-                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                  <span>Bukan Data Ganda</span>
-                </button>
-              )}
-
-              {onDeleteTrackedRow && !openMenu.row.isLocalMigrasiOnly && (
-                <>
-                  <div className="my-1 border-t st-border" />
+                {openMenu.isPotentialDuplicate && onMarkNotDuplicate && (
                   <button
                     type="button"
                     role="menuitem"
                     onClick={() => {
                       const targetRow = openMenu.row;
                       setOpenMenu(null);
-                      setDeleteError(null);
-                      setDeleteConfirm({ row: targetRow, step: 1 });
+                      setMarkNotDuplicateError(null);
+                      setNotDuplicateConfirm({ row: targetRow, step: 1 });
                     }}
-                    className="w-full px-3.5 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 night:hover:bg-red-500/25 dark:hover:bg-red-950/50 flex items-center gap-2.5 transition-colors"
+                    className="w-full px-3.5 py-2 text-xs font-medium text-sky-700 night:text-sky-300 dark:text-sky-300 hover:bg-sky-50 night:hover:bg-amber-500/20 dark:hover:bg-emerald-500/20 flex items-center gap-2.5 transition-colors"
                   >
-                    <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                    <span>Hapus</span>
+                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                    <span>Bukan Data Ganda</span>
                   </button>
-                </>
-              )}
-            </>
-          )}
-        </div>
-      )}
+                )}
+
+                {onDeleteTrackedRow && !openMenu.row.isLocalMigrasiOnly && (
+                  <>
+                    <div className="my-1 border-t border-emerald-100 night:border-amber-500/25 dark:border-emerald-500/25" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        const targetRow = openMenu.row;
+                        setOpenMenu(null);
+                        setDeleteError(null);
+                        setDeleteConfirm({ row: targetRow, step: 1 });
+                      }}
+                      className="w-full px-3.5 py-2 text-xs font-medium text-red-600 night:text-red-300 dark:text-red-400 hover:bg-red-50 night:hover:bg-red-500/25 dark:hover:bg-red-950/60 flex items-center gap-2.5 transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>Hapus</span>
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

@@ -338,17 +338,18 @@
   .lg-sidebar-sliding-pill {
     position: absolute;
     top: 0;
-    height: 2.75rem;
     border-radius: 0.75rem;
     pointer-events: none;
     z-index: 0;
     overflow: hidden;
-    will-change: transform, width, left;
+    will-change: transform, height;
     transition:
       transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      height 240ms cubic-bezier(0.22, 1, 0.36, 1),
       width 320ms cubic-bezier(0.22, 1, 0.36, 1),
       left 320ms cubic-bezier(0.22, 1, 0.36, 1),
       margin-left 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 160ms ease,
       box-shadow 260ms ease,
       background 260ms ease;
   }
