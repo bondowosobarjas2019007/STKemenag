@@ -552,6 +552,7 @@ export default function App() {
   const [powerModalOpen, setPowerModalOpen] = useState<boolean>(false);
   const sidebarExpanded = sidebarPinned || sidebarHovered;
   const roleMenuRef = useRef<HTMLDivElement | null>(null);
+  const appShellRef = useRef<HTMLDivElement | null>(null);
   const adminWelcomedEmailRef = useRef<string | null>(null);
   const navContainerRef = useRef<HTMLElement | null>(null);
   const navItemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -2754,7 +2755,11 @@ export default function App() {
       </div>
 
       {showSplash && (
-        <SplashScreen durationMs={2500} onFinish={handleFinishSplash} />
+        <SplashScreen
+          durationMs={5000}
+          appContainerRef={appShellRef}
+          onFinish={handleFinishSplash}
+        />
       )}
 
       <PowerOffConfirmModal
@@ -2766,6 +2771,7 @@ export default function App() {
       />
 
       <div
+        ref={appShellRef}
         className={
           isForcedMobile
             ? 'relative z-10 w-full max-w-[430px] min-h-screen flex flex-col lg-canvas border-x st-border shadow-2xl print:max-w-none print:border-0 print:shadow-none'
@@ -2895,6 +2901,7 @@ export default function App() {
                         navItemRefs.current[id] = el;
                       }}
                       type="button"
+                      data-splash-target={id === 'editor' ? 'editor-surat' : undefined}
                       onClick={() => setActiveTab(id)}
                       title={meta ? `${label} (${meta})` : label}
                       aria-current={isActive ? 'page' : undefined}
@@ -3138,6 +3145,7 @@ export default function App() {
                     </button>
                     <a
                       href="#editor"
+                      data-splash-target="editor-surat-mobile"
                       onClick={(e) => {
                         e.preventDefault();
                         setActiveTab('editor');

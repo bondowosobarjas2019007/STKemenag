@@ -1211,3 +1211,80 @@ html.dark .cal-cta-shimmer {
   animation: calDetailEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* ================= SPLASH SCREEN 3s WRAP-AROUND & SEAMLESS SLIDE ================= */
+html.is-splash-active,
+html.is-splash-active body {
+  overflow-x: hidden !important;
+}
+
+@keyframes splashTrailFade {
+  0% {
+    transform: translate3d(-50%, -50%, 0) scale(1);
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate3d(-50%, -50%, 0) scale(0.15);
+    opacity: 0;
+  }
+}
+
+.splash-trail-dot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  border-radius: 9999px;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: splashTrailFade 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes splashLandRipple {
+  0% {
+    transform: translate3d(-50%, -50%, 0) scale(0.35);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate3d(-50%, -50%, 0) scale(2.25);
+    opacity: 0;
+  }
+}
+
+.splash-land-ripple {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: splashLandRipple 460ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes splashTargetBounce {
+  0% {
+    transform: scale(1);
+  }
+  38% {
+    transform: scale(1.18);
+  }
+  68% {
+    transform: scale(0.95);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.splash-target-bounce {
+  animation: splashTargetBounce 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-trail-dot,
+  .splash-land-ripple,
+  .splash-target-bounce {
+    animation: none !important;
+  }
+}
+
